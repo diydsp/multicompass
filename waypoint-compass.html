@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>WAYPOINTS</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Courier+Prime:wght@400;700&display=swap');
+  :root {
+    --brass:#b8860b; --brass-light:#d4a017; --brass-dark:#8b6508;
+    --cream:#f5efe0; --parchment:#e8dcc8; --ink:#2c1f0e;
+    --rust:#8b3a2a; --verdigris:#4a7c6f;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background-color:#1a1208;background-image:radial-gradient(ellipse at 20% 20%,rgba(90,60,10,0.3) 0%,transparent 50%),radial-gradient(ellipse at 80% 80%,rgba(60,40,5,0.4) 0%,transparent 50%);min-height:100vh;font-family:'Courier Prime',monospace;color:var(--cream);}
+  header{text-align:center;padding:1.5rem 1rem 0.8rem;border-bottom:1px solid rgba(184,134,11,0.3);position:relative;}
+  header::before,header::after{content:'✦';position:absolute;top:50%;transform:translateY(-50%);color:var(--brass);font-size:1rem;}
+  header::before{left:1.5rem;} header::after{right:1.5rem;}
+  h1{font-family:'IM Fell English SC',serif;font-size:clamp(1.6rem,5vw,3rem);color:var(--brass-light);letter-spacing:0.4em;text-shadow:0 0 30px rgba(212,160,23,0.4),2px 2px 0 var(--brass-dark);}
+  #status-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0.5rem 1.5rem;padding:0.5rem 1rem;font-size:0.65rem;letter-spacing:0.12em;border-bottom:1px solid rgba(74,124,111,0.2);background:rgba(0,0,0,0.2);}
+  .stat{color:var(--parchment);opacity:0.6;} .stat.ok{color:var(--verdigris);opacity:1;} .stat.warn{color:var(--rust);opacity:1;}
+  #refresh-btn{background:transparent;border:1px solid var(--brass-dark);color:var(--brass);font-family:'Courier Prime',monospace;font-size:0.6rem;letter-spacing:0.15em;padding:0.2rem 0.6rem;cursor:pointer;text-transform:uppercase;transition:all 0.2s;}
+  #refresh-btn:hover{background:var(--brass-dark);color:var(--cream);}
+  #refresh-btn:disabled{opacity:0.3;cursor:default;}
+  #layer-bar{display:flex;flex-wrap:wrap;gap:0.4rem;padding:0.75rem 1.5rem;border-bottom:1px solid rgba(184,134,11,0.15);align-items:center;min-height:2.8rem;}
+  .layer-label{font-size:0.6rem;letter-spacing:0.2em;color:var(--parchment);opacity:0.4;text-transform:uppercase;margin-right:0.3rem;white-space:nowrap;}
+  .layer-btn{background:transparent;border:1px solid var(--brass-dark);color:var(--parchment);font-family:'Courier Prime',monospace;font-size:0.65rem;letter-spacing:0.12em;padding:0.2rem 0.7rem;cursor:pointer;text-transform:uppercase;opacity:0.45;transition:all 0.15s;white-space:nowrap;}
+  .layer-btn.active{background:rgba(184,134,11,0.15);border-color:var(--brass);color:var(--brass-light);opacity:1;}
+  .layer-btn:hover{opacity:0.85;}
+  #compass-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:1.2rem;padding:1.5rem;max-width:1200px;margin:0 auto;}
+  .compass-card{background:radial-gradient(ellipse at 30% 30%,#2e2010 0%,#1a1208 70%);border:1px solid var(--brass-dark);border-radius:3px;padding:0.9rem;position:relative;box-shadow:0 4px 20px rgba(0,0,0,0.6),inset 0 1px 0 rgba(212,160,23,0.15);transition:box-shadow 0.3s;}
+  .compass-card:hover{box-shadow:0 6px 28px rgba(0,0,0,0.8),inset 0 1px 0 rgba(212,160,23,0.25),0 0 12px rgba(184,134,11,0.08);}
+  .compass-card::before,.compass-card::after{content:'';position:absolute;width:9px;height:9px;border-color:var(--brass-dark);border-style:solid;}
+  .compass-card::before{top:4px;left:4px;border-width:1px 0 0 1px;} .compass-card::after{bottom:4px;right:4px;border-width:0 1px 1px 0;}
+  .card-name{font-family:'IM Fell English SC',serif;font-size:0.82rem;color:var(--brass-light);text-align:center;letter-spacing:0.12em;margin-bottom:0.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .card-layers{text-align:center;font-size:0.55rem;letter-spacing:0.1em;color:var(--verdigris);opacity:0.7;text-transform:uppercase;margin-bottom:0.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dial-wrap{display:flex;justify-content:center;margin:0.2rem 0;}
+  .compass-svg{width:150px;height:150px;filter:drop-shadow(0 3px 7px rgba(0,0,0,0.7));}
+  .card-info{font-size:0.62rem;color:var(--parchment);opacity:0.65;text-align:center;letter-spacing:0.07em;margin-top:0.4rem;line-height:1.7;}
+  .card-info .dist{color:var(--brass-light);opacity:1;font-weight:bold;} .card-info .brg{color:var(--verdigris);opacity:1;}
+  #empty-msg{text-align:center;padding:4rem 2rem;color:var(--parchment);opacity:0.35;font-size:0.75rem;letter-spacing:0.15em;grid-column:1/-1;}
+  @keyframes needlePulse{0%,100%{filter:drop-shadow(0 0 3px rgba(184,134,11,0.5));}50%{filter:drop-shadow(0 0 7px rgba(212,160,23,0.9));}}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .needle-live{animation:needlePulse 3s ease-in-out infinite;}
+  .needle-nosig{opacity:0.2;}
+  .needle-search{transform-origin:75px 75px;animation:spin 2s linear infinite;}
+</style>
+</head>
+<body>
+<header><h1>Waypoints</h1></header>
+
+<div id="status-bar">
+  <span id="s-gps"     class="stat warn">⊙ GPS: waiting</span>
+  <span id="s-heading" class="stat warn">⌖ Heading: waiting</span>
+  <span id="s-sheet"   class="stat warn">▤ Sheet: not loaded</span>
+  <button id="refresh-btn" onclick="fetchSheet()">↺ Refresh</button>
+</div>
+
+<div id="layer-bar">
+  <span class="layer-label">Layers:</span>
+  <span id="layer-placeholder" style="font-size:0.6rem;opacity:0.3;letter-spacing:0.1em;">loading…</span>
+</div>
+
+<div id="compass-grid">
+  <div id="empty-msg">LOADING WAYPOINTS…</div>
+</div>
+
+<script>
+const SHEET_ID  = '1QNgShnxxxEw0nd4QKKCQKLRQg9_w9V7MT6q5j6cd0L4';
+const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv`;
+
+let waypoints=[], allLayers=[], activeLayers=new Set();
+let userLat=null, userLon=null, deviceHeading=null, lastHeading=null;
+
+function parseCSVRow(line){
+  const cols=[];let inQ=false,cur='';
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}
+    else if(c===','&&!inQ){cols.push(cur.trim());cur='';}
+    else cur+=c;
+  }
+  cols.push(cur.trim());return cols;
+}
+
+function parseCSV(text){
+  const lines=text.replace(/\r/g,'').split('\n').filter(l=>l.trim());
+  const out=[];
+  for(let i=1;i<lines.length;i++){
+    const c=parseCSVRow(lines[i]);
+    if(c.length<3)continue;
+    const name=c[0],lat=parseFloat(c[1]),lon=parseFloat(c[2]);
+    if(!name||isNaN(lat)||isNaN(lon))continue;
+    const layers=(c[3]||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+    if(!layers.length)layers.push('default');
+    out.push({name,lat,lon,layers});
+  }
+  return out;
+}
+
+async function fetchSheet(){
+  const btn=document.getElementById('refresh-btn');
+  btn.disabled=true;
+  setStat('s-sheet',false,'▤ Sheet: fetching…');
+  try{
+    const res=await fetch(SHEET_URL+'&t='+Date.now());
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    waypoints=parseCSV(await res.text());
+    buildLayerUI();
+    const t=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    setStat('s-sheet',true,`▤ ${waypoints.length} places · ${t}`);
+  }catch(e){
+    setStat('s-sheet',false,'▤ Sheet: error — check sharing settings');
+    console.error(e);
+  }finally{btn.disabled=false;renderGrid();}
+}
+
+function buildLayerUI(){
+  const seen=new Set();
+  waypoints.forEach(wp=>wp.layers.forEach(l=>seen.add(l)));
+  allLayers=[...seen].sort();
+  allLayers.forEach(l=>activeLayers.add(l));
+  const bar=document.getElementById('layer-bar');
+  bar.innerHTML='<span class="layer-label">Layers:</span>';
+  allLayers.forEach(layer=>{
+    const btn=document.createElement('button');
+    btn.className='layer-btn'+(activeLayers.has(layer)?' active':'');
+    btn.textContent=layer;
+    btn.onclick=()=>{
+      if(activeLayers.has(layer)){activeLayers.delete(layer);btn.classList.remove('active');}
+      else{activeLayers.add(layer);btn.classList.add('active');}
+      renderGrid();
+    };
+    bar.appendChild(btn);
+  });
+  if(!allLayers.length)bar.innerHTML+='<span style="font-size:0.6rem;opacity:0.3;letter-spacing:0.1em;">none loaded</span>';
+}
+
+function bearing(lat1,lon1,lat2,lon2){
+  const f1=lat1*Math.PI/180,f2=lat2*Math.PI/180,dl=(lon2-lon1)*Math.PI/180;
+  return(Math.atan2(Math.sin(dl)*Math.cos(f2),Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl))*180/Math.PI+360)%360;
+}
+function distance(lat1,lon1,lat2,lon2){
+  const dL=(lat2-lat1)*Math.PI/180,dl=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dL/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dl/2)**2;
+  return 3958.8*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function fmtDist(mi){
+  if(mi<0.1)return Math.round(mi*5280)+' ft';
+  if(mi<10)return mi.toFixed(1)+' mi';
+  return Math.round(mi)+' mi';
+}
+
+function makeDial(deg,hasGps,hasHeading){
+  const cx=75,cy=75,r=68;
+  let ticks='';
+  for(let i=0;i<72;i++){
+    const a=i*5*Math.PI/180,big=i%2===0,major=i%18===0;
+    const len=major?13:(big?7:4);
+    const x1=cx+r*Math.sin(a),y1=cy-r*Math.cos(a);
+    const x2=cx+(r-len)*Math.sin(a),y2=cy-(r-len)*Math.cos(a);
+    const col=major?'#d4a017':(big?'#9a7010':'#5a3e08');
+    ticks+=`<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${col}" stroke-width="${major?1.4:0.7}"/>`;
+  }
+  let labels='';
+  ['N','NE','E','SE','S','SW','W','NW'].forEach((c,i)=>{
+    const a=i*45*Math.PI/180,lr=r-20;
+    const x=cx+lr*Math.sin(a),y=cy-lr*Math.cos(a);
+    labels+=`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="${c==='N'?10:7}" fill="${c==='N'?'#d4a017':'#9a7010'}">${c}</text>`;
+  });
+  const na=deg*Math.PI/180,tip=30,tail=16,hw=4.5;
+  const tx=cx+tip*Math.sin(na),ty=cy-tip*Math.cos(na);
+  const bx=cx-tail*Math.sin(na),by=cy+tail*Math.cos(na);
+  const px=Math.cos(na),py=Math.sin(na);
+  const w1x=cx+hw*px,w1y=cy+hw*py,w2x=cx-hw*px,w2y=cy-hw*py;
+  const nc=!hasGps?'needle-nosig':(!hasHeading?'needle-search':'needle-live');
+  return `<svg class="compass-svg" viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg">
+<defs><radialGradient id="dg" cx="38%" cy="32%"><stop offset="0%" stop-color="#2a1d08"/><stop offset="100%" stop-color="#0d0902"/></radialGradient></defs>
+<circle cx="75" cy="75" r="73" fill="none" stroke="#5a3e08" stroke-width="1"/>
+<circle cx="75" cy="75" r="71" fill="none" stroke="#b8860b" stroke-width="0.5"/>
+<circle cx="75" cy="75" r="69" fill="url(#dg)"/>
+${ticks}${labels}
+<g class="${nc}">
+<path d="M ${tx.toFixed(2)} ${ty.toFixed(2)} L ${w1x.toFixed(2)} ${w1y.toFixed(2)} L ${cx} ${cy} L ${w2x.toFixed(2)} ${w2y.toFixed(2)} Z" fill="#d4a017" opacity="0.95"/>
+<path d="M ${bx.toFixed(2)} ${by.toFixed(2)} L ${w1x.toFixed(2)} ${w1y.toFixed(2)} L ${cx} ${cy} L ${w2x.toFixed(2)} ${w2y.toFixed(2)} Z" fill="#6b2a1a" opacity="0.9"/>
+<circle cx="75" cy="75" r="3.5" fill="#120e05" stroke="#b8860b" stroke-width="1"/>
+<circle cx="75" cy="75" r="1.3" fill="#d4a017"/>
+</g></svg>`;
+}
+
+function renderGrid(){
+  const grid=document.getElementById('compass-grid');
+  grid.innerHTML='';
+  const visible=waypoints.filter(wp=>wp.layers.some(l=>activeLayers.has(l)));
+  if(!visible.length){
+    grid.innerHTML=`<div id="empty-msg">${waypoints.length?'NO LAYERS SELECTED':'NO WAYPOINTS LOADED'}</div>`;
+    return;
+  }
+  const hasGps=userLat!==null,hasHdg=deviceHeading!==null;
+  visible.forEach(wp=>{
+    let deg=0,distStr='—',brgStr='—°';
+    if(hasGps){
+      const b=bearing(userLat,userLon,wp.lat,wp.lon);
+      distStr=fmtDist(distance(userLat,userLon,wp.lat,wp.lon));
+      brgStr=Math.round(b)+'°';
+      deg=(b-(hasHdg?deviceHeading:0)+360)%360;
+    }
+    const card=document.createElement('div');
+    card.className='compass-card';
+    card.innerHTML=`
+      <div class="card-name">${esc(wp.name)}</div>
+      <div class="card-layers">${wp.layers.join(' · ')}</div>
+      <div class="dial-wrap">${makeDial(deg,hasGps,hasHdg)}</div>
+      <div class="card-info"><span class="dist">${distStr}</span> &nbsp;·&nbsp; <span class="brg">${brgStr}</span></div>`;
+    grid.appendChild(card);
+  });
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function setStat(id,ok,txt){const el=document.getElementById(id);el.textContent=txt;el.className='stat '+(ok?'ok':'warn');}
+
+function initGPS(){
+  if(!navigator.geolocation){setStat('s-gps',false,'⊙ GPS: unavailable');return;}
+  navigator.geolocation.watchPosition(pos=>{
+    userLat=pos.coords.latitude;userLon=pos.coords.longitude;
+    setStat('s-gps',true,`⊙ ${userLat.toFixed(4)}, ${userLon.toFixed(4)}`);
+  },()=>setStat('s-gps',false,'⊙ GPS: denied'),{enableHighAccuracy:true,maximumAge:5000});
+}
+
+function initCompass(){
+  if(typeof DeviceOrientationEvent==='undefined'){setStat('s-heading',false,'⌖ Heading: N/A');return;}
+  if(typeof DeviceOrientationEvent.requestPermission==='function'){
+    const btn=document.createElement('button');
+    btn.style.cssText='background:transparent;border:1px solid #4a7c6f;color:#4a7c6f;font-family:Courier Prime,monospace;font-size:0.6rem;padding:0.2rem 0.6rem;cursor:pointer;letter-spacing:0.1em;';
+    btn.textContent='⌖ Enable compass';
+    btn.onclick=async()=>{try{if(await DeviceOrientationEvent.requestPermission()==='granted'){listenOri();btn.remove();}}catch(e){}};
+    document.getElementById('status-bar').appendChild(btn);
+  } else listenOri();
+}
+
+function listenOri(){
+  window.addEventListener('deviceorientationabsolute',onOri,true);
+  window.addEventListener('deviceorientation',onOri,true);
+}
+function onOri(e){
+  let h=null;
+  if(e.absolute&&e.alpha!==null)h=(360-e.alpha)%360;
+  else if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;
+  else if(e.alpha!==null)h=(360-e.alpha)%360;
+  if(h===null)return;
+  if(lastHeading===null)lastHeading=h;
+  else{let d=h-lastHeading;if(d>180)d-=360;if(d<-180)d+=360;lastHeading=(lastHeading+d*0.2+360)%360;}
+  deviceHeading=lastHeading;
+  setStat('s-heading',true,`⌖ ${Math.round(deviceHeading)}°`);
+}
+
+fetchSheet();initGPS();initCompass();
+setInterval(renderGrid,250);
+</script>
+</body>
+</html>
