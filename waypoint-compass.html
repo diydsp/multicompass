@@ -145,7 +145,7 @@ const SHEET_URL = 'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?t
 let waypoints=[], allLayers=[], activeLayers=new Set();
 let userLat=null, userLon=null;
 let deviceHeading=null, smoothedHeading=null, lastOriTime=null;
-// Adaptive LPF — corner freq chosen per-update based on how much heading changed
+const HDG_BUF_SIZE=7; let hdgBuf=[];  // ring buffer for median filter
 
 // ── CSV ──────────────────────────────────────────────────
 function parseCSVRow(line){
@@ -350,6 +350,17 @@ function listenOri(){
   window.addEventListener('deviceorientation',onOri,true);
 }
 
+// Angular median — handles 0/360 wraparound by shifting relative to last sample
+function angularMedian(buf){
+  if(buf.length===1)return buf[0];
+  const ref=buf[buf.length-1];
+  const shifted=buf.map(function(h){
+    let d=h-ref; if(d>180)d-=360; if(d<-180)d+=360; return d;
+  });
+  shifted.sort(function(a,b){return a-b;});
+  return(ref+shifted[Math.floor(shifted.length/2)]+360)%360;
+}
+
 function onOri(e){
   let h=null;
   if(e.absolute&&e.alpha!==null)h=(360-e.alpha)%360;
@@ -357,25 +368,28 @@ function onOri(e){
   else if(e.alpha!==null)h=(360-e.alpha)%360;
   if(h===null)return;
 
+  // Stage 1 — median filter over last 7 raw samples (kills spikes)
+  hdgBuf.push(h);
+  if(hdgBuf.length>HDG_BUF_SIZE)hdgBuf.shift();
+  const med=angularMedian(hdgBuf);
+
+  // Stage 2 — time-based LPF on the median output
   const now=Date.now();
   const dt=lastOriTime?(Math.min(now-lastOriTime,200)/1000):0.05;
   lastOriTime=now;
 
-  if(smoothedHeading===null){smoothedHeading=h;deviceHeading=h;return;}
+  if(smoothedHeading===null){smoothedHeading=med;deviceHeading=med;return;}
 
-  // shortest angular distance from current smoothed value to raw reading
-  let d=h-smoothedHeading;
-  if(d>180)d-=360;if(d<-180)d+=360;
+  let d=med-smoothedHeading;
+  if(d>180)d-=360; if(d<-180)d+=360;
   const absd=Math.abs(d);
 
-  // deadband: sensor noise below 1.5 deg is ignored entirely
+  // deadband on the already-median-filtered signal
   if(absd<1.5)return;
 
-  // adaptive corner frequency:
-  //   small drift  (1.5-8 deg)  → 0.25 Hz  — very slow, kills residual jitter
-  //   medium move  (8-25 deg)   → 0.8 Hz   — tracks deliberate slow turns
-  //   large turn   (>25 deg)    → 2.5 Hz   — follows fast spins without lag
-  const fc = absd>25 ? 2.5 : absd>8 ? 0.8 : 0.25;
+  // two-stage adaptive on the clean median — spike problem already solved above
+  // slow (0.4 Hz) for normal drift, faster (1.2 Hz) only for real large turns
+  const fc=absd>20?1.2:0.4;
   const RC=1.0/(2*Math.PI*fc);
   const alpha=dt/(RC+dt);
 
