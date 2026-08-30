@@ -7,87 +7,105 @@
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Courier+Prime:wght@400;700&display=swap');
 :root{
-  --bg:#111111; --card:#1e1e1e; --card-border:#3a3a3a;
-  --name:#ffffff; --layer:#34C759; --dist:#FFD700; --brg:#5AC8FA;
+  --bg:#111; --card:#1e1e1e; --card-border:#3a3a3a;
+  --name:#fff; --layer:#34C759; --dist:#FFD700; --brg:#5AC8FA;
   --ok:#34C759; --warn:#FF9500; --muted:#888;
-  --n-needle:#ffffff; --s-needle:#FF3B30;
 }
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:var(--bg);min-height:100vh;font-family:'Courier Prime',monospace;color:var(--name);overflow-x:hidden;}
 
-header{text-align:center;padding:1.1rem 1rem 0.7rem;border-bottom:1px solid #333;position:relative;}
-header::before,header::after{content:'✦';position:absolute;top:50%;transform:translateY(-50%);color:#555;font-size:0.8rem;}
+/* ── HEADER ── */
+header{text-align:center;padding:0.9rem 1rem 0.6rem;border-bottom:1px solid #2a2a2a;position:relative;display:flex;align-items:center;justify-content:center;gap:1rem;}
+header::before,header::after{content:'✦';position:absolute;top:50%;transform:translateY(-50%);color:#444;font-size:0.75rem;}
 header::before{left:1rem;}header::after{right:1rem;}
-h1{font-family:'IM Fell English SC',serif;font-size:clamp(1.4rem,4vw,2.4rem);color:#ddd;letter-spacing:0.35em;}
+h1{font-family:'IM Fell English SC',serif;font-size:clamp(1.2rem,3.5vw,2rem);color:#ddd;letter-spacing:0.35em;}
+#mode-btn{background:transparent;border:1px solid #555;color:#aaa;font-family:'Courier Prime',monospace;font-size:0.65rem;letter-spacing:0.15em;padding:0.3rem 0.8rem;cursor:pointer;text-transform:uppercase;transition:all 0.2s;white-space:nowrap;flex-shrink:0;}
+#mode-btn:hover{border-color:#888;color:#fff;}
+#mode-btn.ar-active{border-color:var(--ok);color:var(--ok);}
 
-#status-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0.4rem 1.2rem;
-  padding:0.45rem 1rem;font-size:0.65rem;letter-spacing:0.1em;border-bottom:1px solid #2a2a2a;background:#161616;}
+/* ── STATUS BAR ── */
+#status-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0.4rem 1rem;
+  padding:0.4rem 1rem;font-size:0.62rem;letter-spacing:0.1em;border-bottom:1px solid #1e1e1e;background:#161616;}
 .stat{color:var(--muted)}.stat.ok{color:var(--ok)}.stat.warn{color:var(--warn)}
+.hdr-btn{background:transparent;border:1px solid #3a3a3a;color:#888;font-family:'Courier Prime',monospace;
+  font-size:0.58rem;letter-spacing:0.12em;padding:0.16rem 0.5rem;cursor:pointer;text-transform:uppercase;transition:all 0.15s;}
+.hdr-btn:hover{border-color:#777;color:#ccc;}
+.hdr-btn:disabled{opacity:0.2;cursor:default;}
 
-.hdr-btn{background:transparent;border:1px solid #444;color:#aaa;font-family:'Courier Prime',monospace;
-  font-size:0.6rem;letter-spacing:0.12em;padding:0.18rem 0.55rem;cursor:pointer;text-transform:uppercase;transition:all 0.15s;}
-.hdr-btn:hover{border-color:#888;color:#fff;}
-.hdr-btn:disabled{opacity:0.25;cursor:default;}
-
-#layer-bar{display:flex;flex-wrap:wrap;gap:0.35rem;padding:0.6rem 1.2rem;
-  border-bottom:1px solid #222;align-items:center;background:#161616;}
-.layer-lbl{font-size:0.58rem;letter-spacing:0.18em;color:#555;text-transform:uppercase;margin-right:0.3rem;white-space:nowrap;}
-.layer-btn{background:transparent;border:1px solid #3a3a3a;color:#666;font-family:'Courier Prime',monospace;
-  font-size:0.63rem;letter-spacing:0.1em;padding:0.18rem 0.65rem;cursor:pointer;text-transform:uppercase;transition:all 0.15s;}
-.layer-btn.active{background:#1a2a1a;border-color:var(--ok);color:var(--ok);}
+/* ── LAYER BAR (shared) ── */
+#layer-bar{display:flex;flex-wrap:wrap;gap:0.35rem;padding:0.55rem 1.2rem;
+  border-bottom:1px solid #1e1e1e;align-items:center;background:#161616;}
+.layer-lbl{font-size:0.58rem;letter-spacing:0.18em;color:#444;text-transform:uppercase;margin-right:0.3rem;white-space:nowrap;}
+.layer-btn{background:transparent;border:1px solid #2e2e2e;color:#555;font-family:'Courier Prime',monospace;
+  font-size:0.62rem;letter-spacing:0.1em;padding:0.16rem 0.6rem;cursor:pointer;text-transform:uppercase;transition:all 0.15s;}
+.layer-btn.active{background:#0e200e;border-color:var(--ok);color:var(--ok);}
 .layer-btn:hover{border-color:#666;color:#ccc;}
 
+/* ── COMPASS GRID ── */
 #compass-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));
   gap:1rem;padding:1rem;max-width:1400px;margin:0 auto;}
-
 .compass-card{background:var(--card);border:1px solid var(--card-border);border-radius:6px;
   display:flex;flex-direction:row;align-items:center;gap:0.8rem;padding:0.65rem 0.9rem 0.65rem 0.65rem;
   box-shadow:0 2px 12px rgba(0,0,0,0.5);transition:border-color 0.2s;}
 .compass-card:hover{border-color:#555;}
-
 .dial-wrap{flex-shrink:0;}
 .compass-svg{width:160px;height:160px;display:block;}
-
-.card-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:0.35rem;}
-.card-name{font-family:'IM Fell English SC',serif;font-size:1rem;color:var(--name);
-  letter-spacing:0.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.card-layers{font-size:0.58rem;letter-spacing:0.08em;color:var(--layer);text-transform:uppercase;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:0.32rem;}
+.card-name{font-family:'IM Fell English SC',serif;font-size:1rem;color:#fff;letter-spacing:0.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card-layers{font-size:0.57rem;letter-spacing:0.08em;color:var(--layer);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .card-dist{font-size:1.3rem;font-weight:700;color:var(--dist);letter-spacing:0.05em;line-height:1;}
-.card-brg{font-size:0.72rem;color:var(--brg);letter-spacing:0.1em;}
-.card-coords{font-size:0.55rem;color:#555;letter-spacing:0.06em;margin-top:0.1rem;}
+.card-brg{font-size:0.7rem;color:var(--brg);letter-spacing:0.1em;}
+.card-coords{font-size:0.54rem;color:#444;letter-spacing:0.06em;margin-top:0.1rem;}
+#empty-msg{text-align:center;padding:4rem 2rem;color:#333;font-size:0.75rem;letter-spacing:0.15em;grid-column:1/-1;}
 
-#empty-msg{text-align:center;padding:4rem 2rem;color:#444;font-size:0.75rem;
-  letter-spacing:0.15em;grid-column:1/-1;}
-
-/* North reference compass — fixed corner */
-#north-ref{position:fixed;bottom:1.2rem;right:1.2rem;z-index:50;
-  background:rgba(20,20,20,0.88);border:1px solid #3a3a3a;border-radius:50%;
-  box-shadow:0 2px 12px rgba(0,0,0,0.7);backdrop-filter:blur(4px);
-  width:76px;height:76px;display:flex;align-items:center;justify-content:center;}
-#north-ref svg{width:68px;height:68px;display:block;}
-
-/* Calibration toast */
-#cal-toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
-  background:#1e1e1e;border:1px solid #FF9500;padding:1.2rem 1.5rem;
-  font-size:0.75rem;letter-spacing:0.08em;line-height:1.8;max-width:280px;
-  text-align:center;box-shadow:0 0 40px rgba(0,0,0,0.8);z-index:200;display:none;}
-#cal-toast b{color:#FF9500;}
-#cal-toast button{margin-top:0.8rem;background:transparent;border:1px solid #555;
-  color:#aaa;font-family:'Courier Prime',monospace;font-size:0.65rem;letter-spacing:0.12em;
-  padding:0.3rem 0.8rem;cursor:pointer;text-transform:uppercase;}
-
-/* Needle states */
+/* needle animations */
 @keyframes needlePulse{0%,100%{opacity:1}50%{opacity:0.7}}
 @keyframes spin{to{transform:rotate(360deg)}}
 .needle-live{animation:needlePulse 2.5s ease-in-out infinite;}
 .needle-nosig{opacity:0.15;}
 .needle-search{transform-origin:80px 80px;animation:spin 2s linear infinite;}
+
+/* ── AR VIEW ── */
+#ar-view{display:none;flex-direction:row;height:calc(100vh - 88px);overflow:hidden;}
+#ar-view.active{display:flex;}
+
+#ar-cam-wrap{flex:2;position:relative;background:#000;overflow:hidden;}
+#ar-video{width:100%;height:100%;object-fit:cover;display:block;}
+#ar-canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;}
+
+#ar-panel{flex:1;min-width:200px;max-width:280px;background:#0e0e0e;border-left:1px solid #222;
+  display:flex;flex-direction:column;overflow-y:auto;padding:0.8rem;}
+#ar-panel .panel-title{font-size:0.6rem;letter-spacing:0.2em;color:#444;text-transform:uppercase;margin-bottom:0.6rem;}
+#ar-layer-btns{display:flex;flex-direction:column;gap:0.3rem;}
+#ar-status{margin-top:auto;padding-top:0.8rem;font-size:0.58rem;color:#444;letter-spacing:0.08em;line-height:1.8;border-top:1px solid #1e1e1e;}
+
+/* Portrait warning in AR mode */
+#portrait-warn{display:none;position:absolute;inset:0;background:rgba(0,0,0,0.92);
+  z-index:10;align-items:center;justify-content:center;flex-direction:column;gap:1rem;text-align:center;padding:2rem;}
+#portrait-warn .pw-icon{font-size:3rem;opacity:0.5;}
+#portrait-warn .pw-msg{font-size:0.9rem;letter-spacing:0.1em;color:#888;line-height:1.6;}
+@media(orientation:portrait){#ar-view.active #portrait-warn{display:flex;}}
+
+/* cam error */
+#cam-error{display:none;position:absolute;inset:0;align-items:center;justify-content:center;
+  color:#FF9500;font-size:0.75rem;letter-spacing:0.1em;flex-direction:column;gap:0.5rem;text-align:center;padding:2rem;}
+#cam-error.show{display:flex;}
+
+/* cal toast */
+#cal-toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:#1a1a1a;border:1px solid #FF9500;padding:1.2rem 1.5rem;font-size:0.72rem;letter-spacing:0.08em;
+  line-height:1.8;max-width:280px;text-align:center;box-shadow:0 0 40px rgba(0,0,0,0.9);z-index:200;display:none;}
+#cal-toast b{color:#FF9500;}
+#cal-toast button{margin-top:0.8rem;background:transparent;border:1px solid #444;color:#aaa;
+  font-family:'Courier Prime',monospace;font-size:0.62rem;letter-spacing:0.12em;padding:0.28rem 0.7rem;cursor:pointer;text-transform:uppercase;}
 </style>
 </head>
 <body>
 
-<header><h1>Waypoints</h1></header>
+<header>
+  <h1>Waypoints</h1>
+  <button id="mode-btn" onclick="toggleMode()">&#9654; AR Mode</button>
+</header>
 
 <div id="status-bar">
   <span id="s-gps"     class="stat warn">&#8857; GPS: waiting</span>
@@ -99,59 +117,59 @@ h1{font-family:'IM Fell English SC',serif;font-size:clamp(1.4rem,4vw,2.4rem);col
 
 <div id="layer-bar">
   <span class="layer-lbl">Layers:</span>
-  <span id="layer-placeholder" style="font-size:0.6rem;color:#444;letter-spacing:0.1em;">loading...</span>
+  <span id="layer-placeholder" style="font-size:0.6rem;color:#333;letter-spacing:0.1em;">loading...</span>
 </div>
 
+<!-- COMPASS GRID MODE -->
 <div id="compass-grid"><div id="empty-msg">LOADING WAYPOINTS...</div></div>
 
-<!-- North reference compass -->
-<div id="north-ref">
-  <svg id="north-svg" viewBox="0 0 68 68" xmlns="http://www.w3.org/2000/svg">
-    <circle cx="34" cy="34" r="32" fill="none" stroke="#333" stroke-width="1"/>
-    <circle cx="34" cy="34" r="30" fill="#111"/>
-    <!-- simple ticks -->
-    <line x1="34" y1="4"  x2="34" y2="10" stroke="#555" stroke-width="1.2"/>
-    <line x1="34" y1="58" x2="34" y2="64" stroke="#555" stroke-width="1.2"/>
-    <line x1="4"  y1="34" x2="10" y2="34" stroke="#555" stroke-width="1.2"/>
-    <line x1="58" y1="34" x2="64" y2="34" stroke="#555" stroke-width="1.2"/>
-    <text x="34" y="17" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="8" fill="#FFD700">N</text>
-    <text x="34" y="52" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="6" fill="#555">S</text>
-    <text x="52" y="34" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="6" fill="#555">E</text>
-    <text x="16" y="34" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="6" fill="#555">W</text>
-    <!-- needle group — rotated by JS -->
-    <g id="north-needle">
-      <polygon points="34,8 31,34 34,36 37,34" fill="#ffffff" opacity="0.95"/>
-      <polygon points="34,60 31,34 34,36 37,34" fill="#FF3B30" opacity="0.9"/>
-      <circle cx="34" cy="34" r="3" fill="#1e1e1e" stroke="#555" stroke-width="0.8"/>
-      <circle cx="34" cy="34" r="1.2" fill="#FFD700"/>
-    </g>
-  </svg>
+<!-- AR MODE -->
+<div id="ar-view">
+  <div id="ar-cam-wrap">
+    <video id="ar-video" autoplay playsinline muted></video>
+    <canvas id="ar-canvas"></canvas>
+    <div id="portrait-warn">
+      <div class="pw-icon">&#8635;</div>
+      <div class="pw-msg">Rotate phone to<br>landscape for AR mode</div>
+    </div>
+    <div id="cam-error">
+      <div>&#9888; Camera unavailable</div>
+      <div style="font-size:0.6rem;color:#666;margin-top:0.3rem;">Check browser permissions</div>
+    </div>
+  </div>
+  <div id="ar-panel">
+    <div class="panel-title">Layers</div>
+    <div id="ar-layer-btns"></div>
+    <div id="ar-status"></div>
+  </div>
 </div>
 
-<!-- Calibration help -->
+<!-- Cal toast -->
 <div id="cal-toast">
   <b>Compass Calibration</b><br>
-  Move phone in a slow<br>figure-8 pattern<br>
-  for 5&ndash;10 seconds.<br>
-  <br>
-  On Samsung: swipe left from<br>right edge &rarr; Compass tile.<br>
-  <button onclick="document.getElementById('cal-toast').style.display='none'">Dismiss</button>
+  Move phone in a slow<br>figure-8 pattern<br>for 5-10 seconds.<br><br>
+  Samsung: swipe left from<br>right edge &rarr; Compass tile.
+  <br><button onclick="document.getElementById('cal-toast').style.display='none'">Dismiss</button>
 </div>
 
 <script>
-const SHEET_ID  = '1QNgShnxxxEw0nd4QKKCQKLRQg9_w9V7MT6q5j6cd0L4';
-const SHEET_URL = 'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv';
+// ── CONFIG ───────────────────────────────────────────────
+var SHEET_ID  = '1QNgShnxxxEw0nd4QKKCQKLRQg9_w9V7MT6q5j6cd0L4';
+var SHEET_URL = 'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv';
+var AR_FOV    = 60; // horizontal field of view in degrees
 
-let waypoints=[], allLayers=[], activeLayers=new Set();
-let userLat=null, userLon=null;
-let deviceHeading=null, smoothedHeading=null, lastOriTime=null;
-const HDG_BUF_SIZE=7; let hdgBuf=[];  // ring buffer for median filter
+// ── STATE ────────────────────────────────────────────────
+var waypoints=[], allLayers=[], activeLayers=new Set();
+var userLat=null, userLon=null;
+var deviceHeading=null, smoothedHeading=null, lastOriTime=null;
+var HDG_BUF_SIZE=7; var hdgBuf=[];
+var arMode=false, arStream=null, arAnimFrame=null;
 
 // ── CSV ──────────────────────────────────────────────────
 function parseCSVRow(line){
-  const cols=[];let inQ=false,cur='';
-  for(let i=0;i<line.length;i++){
-    const c=line[i];
+  var cols=[],inQ=false,cur='';
+  for(var i=0;i<line.length;i++){
+    var c=line[i];
     if(c==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}
     else if(c===','&&!inQ){cols.push(cur.trim());cur='';}
     else cur+=c;
@@ -159,68 +177,91 @@ function parseCSVRow(line){
   cols.push(cur.trim());return cols;
 }
 function parseCSV(text){
-  const lines=text.replace(/\r/g,'').split('\n').filter(l=>l.trim());
-  const out=[];
-  for(let i=1;i<lines.length;i++){
-    const c=parseCSVRow(lines[i]);
+  var lines=text.replace(/\r/g,'').split('\n').filter(function(l){return l.trim();});
+  var out=[];
+  for(var i=1;i<lines.length;i++){
+    var c=parseCSVRow(lines[i]);
     if(c.length<3)continue;
-    const name=c[0],lat=parseFloat(c[1]),lon=parseFloat(c[2]);
+    var name=c[0],lat=parseFloat(c[1]),lon=parseFloat(c[2]);
     if(!name||isNaN(lat)||isNaN(lon))continue;
-    const layers=(c[3]||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+    var layers=(c[3]||'').split(',').map(function(s){return s.trim().toLowerCase();}).filter(Boolean);
     if(!layers.length)layers.push('default');
-    out.push({name,lat,lon,layers});
+    out.push({name:name,lat:lat,lon:lon,layers:layers});
   }
   return out;
 }
 
-// ── SHEET ─────────────────────────────────────────────────
+// ── SHEET ────────────────────────────────────────────────
 async function fetchSheet(){
-  const btn=document.getElementById('refresh-btn');
-  btn.disabled=true;
+  var btn=document.getElementById('refresh-btn');btn.disabled=true;
   setStat('s-sheet',false,'&#9636; Sheet: fetching...');
   try{
-    const res=await fetch(SHEET_URL+'&t='+Date.now());
+    var res=await fetch(SHEET_URL+'&t='+Date.now());
     if(!res.ok)throw new Error('HTTP '+res.status);
     waypoints=parseCSV(await res.text());
     buildLayerUI();
-    const t=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-    setStat('s-sheet',true,'&#9636; '+waypoints.length+' places &middot; '+t);
+    var t=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    setStat('s-sheet',true,'&#9636; '+waypoints.length+' places \u00b7 '+t);
   }catch(e){
     setStat('s-sheet',false,'&#9636; Sheet: error');
     console.error(e);
   }finally{btn.disabled=false;renderGrid();}
 }
 
-// ── LAYERS ────────────────────────────────────────────────
+// ── LAYERS ───────────────────────────────────────────────
 function buildLayerUI(){
-  const seen=new Set();
-  waypoints.forEach(wp=>wp.layers.forEach(l=>seen.add(l)));
-  allLayers=[...seen].sort();
-  allLayers.forEach(l=>activeLayers.add(l));
-  const bar=document.getElementById('layer-bar');
+  var seen=new Set();
+  waypoints.forEach(function(wp){wp.layers.forEach(function(l){seen.add(l);});});
+  allLayers=Array.from(seen).sort();
+  allLayers.forEach(function(l){activeLayers.add(l);});
+
+  // main layer bar
+  var bar=document.getElementById('layer-bar');
   bar.innerHTML='<span class="layer-lbl">Layers:</span>';
-  allLayers.forEach(layer=>{
-    const btn=document.createElement('button');
+  allLayers.forEach(function(layer){
+    var btn=document.createElement('button');
     btn.className='layer-btn'+(activeLayers.has(layer)?' active':'');
     btn.textContent=layer;
-    btn.onclick=()=>{
-      if(activeLayers.has(layer)){activeLayers.delete(layer);btn.classList.remove('active');}
-      else{activeLayers.add(layer);btn.classList.add('active');}
-      renderGrid();
-    };
+    btn.onclick=function(){toggleLayer(layer);};
     bar.appendChild(btn);
   });
-  if(!allLayers.length)bar.innerHTML+='<span style="color:#444;font-size:0.6rem;">none</span>';
+  if(!allLayers.length)bar.innerHTML+='<span style="color:#333;font-size:0.6rem;">none</span>';
+
+  // AR panel layer buttons
+  var abl=document.getElementById('ar-layer-btns');
+  abl.innerHTML='';
+  allLayers.forEach(function(layer){
+    var btn=document.createElement('button');
+    btn.className='layer-btn'+(activeLayers.has(layer)?' active':'');
+    btn.style.width='100%';btn.style.textAlign='left';btn.style.marginBottom='0.2rem';
+    btn.textContent=layer;
+    btn.onclick=function(){toggleLayer(layer);};
+    btn.dataset.layer=layer;
+    abl.appendChild(btn);
+  });
 }
 
-// ── GEO MATH ──────────────────────────────────────────────
+function toggleLayer(layer){
+  if(activeLayers.has(layer))activeLayers.delete(layer);
+  else activeLayers.add(layer);
+  // sync both sets of buttons
+  document.querySelectorAll('.layer-btn').forEach(function(btn){
+    if(btn.textContent===layer||btn.dataset.layer===layer){
+      if(activeLayers.has(layer))btn.classList.add('active');
+      else btn.classList.remove('active');
+    }
+  });
+  renderGrid();
+}
+
+// ── GEO MATH ────────────────────────────────────────────
 function bearing(lat1,lon1,lat2,lon2){
-  const f1=lat1*Math.PI/180,f2=lat2*Math.PI/180,dl=(lon2-lon1)*Math.PI/180;
+  var f1=lat1*Math.PI/180,f2=lat2*Math.PI/180,dl=(lon2-lon1)*Math.PI/180;
   return(Math.atan2(Math.sin(dl)*Math.cos(f2),Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl))*180/Math.PI+360)%360;
 }
 function distance(lat1,lon1,lat2,lon2){
-  const dL=(lat2-lat1)*Math.PI/180,dl=(lon2-lon1)*Math.PI/180;
-  const a=Math.sin(dL/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dl/2)**2;
+  var dL=(lat2-lat1)*Math.PI/180,dl=(lon2-lon1)*Math.PI/180;
+  var a=Math.pow(Math.sin(dL/2),2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.pow(Math.sin(dl/2),2);
   return 3958.8*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
 }
 function fmtDist(mi){
@@ -229,43 +270,38 @@ function fmtDist(mi){
   return Math.round(mi)+' mi';
 }
 
-// ── DIAL SVG ──────────────────────────────────────────────
+// ── COMPASS DIAL SVG ─────────────────────────────────────
 function makeDial(deg,hasGps,hasHdg){
-  const cx=80,cy=80,r=74;
-  // ticks
-  let ticks='';
-  for(let i=0;i<72;i++){
-    const a=i*5*Math.PI/180,big=i%2===0,major=i%18===0;
-    const len=major?16:(big?9:5);
-    const x1=cx+r*Math.sin(a),y1=cy-r*Math.cos(a);
-    const x2=cx+(r-len)*Math.sin(a),y2=cy-(r-len)*Math.cos(a);
-    const col=major?'#d0d0d0':(big?'#555':'#333');
-    const sw=major?1.5:(big?0.9:0.6);
+  var cx=80,cy=80,r=74;
+  var ticks='';
+  for(var i=0;i<72;i++){
+    var a=i*5*Math.PI/180,big=i%2===0,major=i%18===0;
+    var len=major?16:(big?9:5);
+    var x1=cx+r*Math.sin(a),y1=cy-r*Math.cos(a);
+    var x2=cx+(r-len)*Math.sin(a),y2=cy-(r-len)*Math.cos(a);
+    var col=major?'#d0d0d0':(big?'#555':'#333');
+    var sw=major?1.5:(big?0.9:0.6);
     ticks+='<line x1="'+x1.toFixed(2)+'" y1="'+y1.toFixed(2)+'" x2="'+x2.toFixed(2)+'" y2="'+y2.toFixed(2)+'" stroke="'+col+'" stroke-width="'+sw+'"/>';
   }
-  // cardinals
-  let labs='';
+  var labs='';
   ['N','NE','E','SE','S','SW','W','NW'].forEach(function(c,i){
-    const a=i*45*Math.PI/180,lr=r-22;
-    const x=cx+lr*Math.sin(a),y=cy-lr*Math.cos(a);
-    const isN=c==='N';
+    var a=i*45*Math.PI/180,lr=r-22;
+    var x=cx+lr*Math.sin(a),y=cy-lr*Math.cos(a);
+    var isN=c==='N';
     labs+='<text x="'+x.toFixed(2)+'" y="'+y.toFixed(2)+'" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="'+(isN?12:8)+'" fill="'+(isN?'#FFD700':'#888')+'">'+c+'</text>';
   });
-  // needle — oversized
-  const na=deg*Math.PI/180,tip=52,tail=18,hw=8;
-  const tx=cx+tip*Math.sin(na),ty=cy-tip*Math.cos(na);
-  const bx=cx-tail*Math.sin(na),by=cy+tail*Math.cos(na);
-  const px=Math.cos(na),py=Math.sin(na);
-  const w1x=cx+hw*px,w1y=cy+hw*py,w2x=cx-hw*px,w2y=cy-hw*py;
-  const nc=!hasGps?'needle-nosig':(!hasHdg?'needle-search':'needle-live');
-  // inner ring detail
+  var na=deg*Math.PI/180,tip=52,tail=18,hw=8;
+  var tx=cx+tip*Math.sin(na),ty=cy-tip*Math.cos(na);
+  var bx=cx-tail*Math.sin(na),by=cy+tail*Math.cos(na);
+  var px=Math.cos(na),py=Math.sin(na);
+  var w1x=cx+hw*px,w1y=cy+hw*py,w2x=cx-hw*px,w2y=cy-hw*py;
+  var nc=!hasGps?'needle-nosig':(!hasHdg?'needle-search':'needle-live');
   return '<svg class="compass-svg" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">'
     +'<defs><radialGradient id="dg" cx="40%" cy="35%"><stop offset="0%" stop-color="#2a2a2a"/><stop offset="100%" stop-color="#0a0a0a"/></radialGradient></defs>'
     +'<circle cx="80" cy="80" r="78" fill="none" stroke="#2a2a2a" stroke-width="1.5"/>'
     +'<circle cx="80" cy="80" r="75" fill="url(#dg)"/>'
     +ticks+labs
     +'<g class="'+nc+'">'
-    +'<polygon points="'+tx.toFixed(2)+','+ty.toFixed(2)+' '+w1x.toFixed(2)+','+w1y.toFixed(2)+' '+bx.toFixed(2)+','+by.toFixed(2)+' '+w2x.toFixed(2)+','+w2y.toFixed(2)+'" fill="none"/>'
     +'<path d="M '+tx.toFixed(2)+' '+ty.toFixed(2)+' L '+w1x.toFixed(2)+' '+w1y.toFixed(2)+' L '+cx+' '+cy+' L '+w2x.toFixed(2)+' '+w2y.toFixed(2)+' Z" fill="#ffffff" opacity="0.97"/>'
     +'<path d="M '+bx.toFixed(2)+' '+by.toFixed(2)+' L '+w1x.toFixed(2)+' '+w1y.toFixed(2)+' L '+cx+' '+cy+' L '+w2x.toFixed(2)+' '+w2y.toFixed(2)+' Z" fill="#FF3B30" opacity="0.97"/>'
     +'<circle cx="80" cy="80" r="5" fill="#1e1e1e" stroke="#555" stroke-width="1"/>'
@@ -273,54 +309,255 @@ function makeDial(deg,hasGps,hasHdg){
     +'</g></svg>';
 }
 
-// ── RENDER GRID ───────────────────────────────────────────
+// ── COMPASS GRID RENDER ──────────────────────────────────
 function renderGrid(){
-  const grid=document.getElementById('compass-grid');
+  if(arMode)return;
+  var grid=document.getElementById('compass-grid');
   grid.innerHTML='';
-  const visible=waypoints.filter(wp=>wp.layers.some(l=>activeLayers.has(l)));
+  var visible=waypoints.filter(function(wp){return wp.layers.some(function(l){return activeLayers.has(l);});});
   if(!visible.length){
     grid.innerHTML='<div id="empty-msg">'+(waypoints.length?'NO LAYERS SELECTED':'NO WAYPOINTS LOADED')+'</div>';
     return;
   }
-  const hasGps=userLat!==null,hasHdg=deviceHeading!==null;
+  var hasGps=userLat!==null,hasHdg=deviceHeading!==null;
   visible.forEach(function(wp){
-    let deg=0,distStr='--',brgStr='--';
+    var deg=0,distStr='--',brgStr='--';
     if(hasGps){
-      const b=bearing(userLat,userLon,wp.lat,wp.lon);
+      var b=bearing(userLat,userLon,wp.lat,wp.lon);
       distStr=fmtDist(distance(userLat,userLon,wp.lat,wp.lon));
       brgStr=Math.round(b)+'&deg;';
       deg=(b-(hasHdg?deviceHeading:0)+360)%360;
     }
-    const card=document.createElement('div');
+    var card=document.createElement('div');
     card.className='compass-card';
     card.innerHTML=
       '<div class="dial-wrap">'+makeDial(deg,hasGps,hasHdg)+'</div>'
       +'<div class="card-text">'
         +'<div class="card-name">'+esc(wp.name)+'</div>'
-        +'<div class="card-layers">'+wp.layers.join(' &middot; ')+'</div>'
+        +'<div class="card-layers">'+wp.layers.join(' \u00b7 ')+'</div>'
         +'<div class="card-dist">'+distStr+'</div>'
         +'<div class="card-brg">bearing '+brgStr+'</div>'
         +'<div class="card-coords">'+wp.lat.toFixed(4)+', '+wp.lon.toFixed(4)+'</div>'
       +'</div>';
     grid.appendChild(card);
   });
-  // update north reference
   updateNorthRef();
 }
 
+// ── NORTH REFERENCE ──────────────────────────────────────
 function updateNorthRef(){
-  const g=document.getElementById('north-needle');
+  var g=document.getElementById('north-needle');
   if(!g)return;
-  if(deviceHeading===null){g.style.opacity='0.25';return;}
+  if(deviceHeading===null){g.style.opacity='0.2';return;}
   g.style.opacity='1';
-  const angle=(360-deviceHeading)%360;
-  g.setAttribute('transform','rotate('+angle.toFixed(1)+',34,34)');
+  g.setAttribute('transform','rotate('+(((360-deviceHeading)%360).toFixed(1))+',34,34)');
 }
 
-function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function setStat(id,ok,txt){const el=document.getElementById(id);el.innerHTML=txt;el.className='stat '+(ok?'ok':'warn');}
+// ── AR MODE ──────────────────────────────────────────────
+async function toggleMode(){
+  arMode=!arMode;
+  var btn=document.getElementById('mode-btn');
+  var grid=document.getElementById('compass-grid');
+  var lb=document.getElementById('layer-bar');
+  var sb=document.getElementById('status-bar');
+  var arView=document.getElementById('ar-view');
+  var northRef=document.getElementById('north-ref');
 
-// ── GPS ───────────────────────────────────────────────────
+  if(arMode){
+    btn.textContent='\u25A3 Compass';
+    btn.classList.add('ar-active');
+    grid.style.display='none';
+    arView.classList.add('active');
+    if(northRef)northRef.style.display='none';
+    await startCamera();
+    startARLoop();
+  } else {
+    btn.textContent='\u25BA AR Mode';
+    btn.classList.remove('ar-active');
+    grid.style.display='';
+    arView.classList.remove('active');
+    if(northRef)northRef.style.display='';
+    stopCamera();
+    stopARLoop();
+    renderGrid();
+  }
+}
+
+async function startCamera(){
+  var errEl=document.getElementById('cam-error');
+  errEl.classList.remove('show');
+  try{
+    arStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},
+      audio:false
+    });
+    var vid=document.getElementById('ar-video');
+    vid.srcObject=arStream;
+  }catch(e){
+    console.error('Camera error:',e);
+    errEl.classList.add('show');
+  }
+}
+
+function stopCamera(){
+  if(arStream){arStream.getTracks().forEach(function(t){t.stop();});arStream=null;}
+  var vid=document.getElementById('ar-video');
+  vid.srcObject=null;
+}
+
+function startARLoop(){
+  if(arAnimFrame)cancelAnimationFrame(arAnimFrame);
+  function loop(){arAnimFrame=requestAnimationFrame(loop);renderAR();}
+  arAnimFrame=requestAnimationFrame(loop);
+}
+function stopARLoop(){
+  if(arAnimFrame){cancelAnimationFrame(arAnimFrame);arAnimFrame=null;}
+}
+
+// ── AR RENDERING ─────────────────────────────────────────
+function renderAR(){
+  var canvas=document.getElementById('ar-canvas');
+  var wrap=document.getElementById('ar-cam-wrap');
+  var W=wrap.clientWidth, H=wrap.clientHeight;
+  if(canvas.width!==W)canvas.width=W;
+  if(canvas.height!==H)canvas.height=H;
+  var ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+
+  var STRIP_H=54;
+  var CAM_H=H-STRIP_H;
+
+  if(!deviceHeading||!userLat){
+    // waiting message
+    ctx.save();
+    ctx.font='bold 13px Courier Prime, monospace';
+    ctx.fillStyle='rgba(255,149,0,0.85)';
+    ctx.textAlign='center';
+    ctx.shadowColor='black';ctx.shadowBlur=6;
+    ctx.fillText(!userLat?'Waiting for GPS...':'Waiting for compass...',W/2,CAM_H/2);
+    ctx.restore();
+    drawBearingStrip(ctx,W,H,STRIP_H);
+    return;
+  }
+
+  // collect visible waypoints in FOV
+  var visible=waypoints.filter(function(wp){return wp.layers.some(function(l){return activeLayers.has(l);});});
+  var inView=[];
+  visible.forEach(function(wp){
+    var bear=bearing(userLat,userLon,wp.lat,wp.lon);
+    var rel=bear-deviceHeading;
+    if(rel>180)rel-=360;if(rel<-180)rel+=360;
+    if(Math.abs(rel)>AR_FOV/2+1)return;
+    var dist=distance(userLat,userLon,wp.lat,wp.lon);
+    inView.push({name:wp.name,layers:wp.layers,bear:bear,rel:rel,dist:dist});
+  });
+
+  // sort by bearing for stagger logic
+  inView.sort(function(a,b){return a.rel-b.rel;});
+
+  // vertical stagger: assign rows to avoid overlap
+  // base y at 38% of cam height; alternate up/down for close neighbours
+  var BASE_Y=Math.round(CAM_H*0.38);
+  var ROW_STEP=38;
+  var lastX=-9999, rowDir=1, curRow=0;
+  inView.forEach(function(wp){
+    var x=Math.round(((wp.rel+AR_FOV/2)/AR_FOV)*W);
+    if(Math.abs(x-lastX)<72){curRow+=rowDir;rowDir=-rowDir;}
+    else curRow=0;
+    wp._x=x;
+    wp._y=BASE_Y+curRow*ROW_STEP;
+    lastX=x;
+  });
+
+  // draw each target
+  inView.forEach(function(wp){
+    var x=wp._x, y=wp._y;
+    var distStr=fmtDist(wp.dist);
+
+    // vertical leader line down to bearing strip
+    ctx.save();
+    ctx.strokeStyle='rgba(255,215,0,0.25)';
+    ctx.lineWidth=1;
+    ctx.setLineDash([3,4]);
+    ctx.beginPath();ctx.moveTo(x,y+12);ctx.lineTo(x,CAM_H-4);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // dot
+    ctx.save();
+    ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,215,0,0.9)';ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.9)';ctx.lineWidth=2;ctx.stroke();
+    ctx.restore();
+
+    // name label above dot
+    drawShadowText(ctx,wp.name,x,y-16,'bold 14px Courier Prime, monospace','#ffffff');
+    // distance below name
+    drawShadowText(ctx,distStr,x,y+24,'12px Courier Prime, monospace','#FFD700');
+  });
+
+  drawBearingStrip(ctx,W,H,STRIP_H);
+}
+
+function drawShadowText(ctx,text,x,y,font,color){
+  ctx.save();
+  ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.shadowColor='rgba(0,0,0,0.95)';ctx.shadowBlur=5;
+  ctx.shadowOffsetX=1;ctx.shadowOffsetY=1;
+  ctx.fillStyle=color;
+  ctx.fillText(text,x,y);
+  // second pass for stronger outline
+  ctx.shadowBlur=8;
+  ctx.fillText(text,x,y);
+  ctx.restore();
+}
+
+function drawBearingStrip(ctx,W,H,STRIP_H){
+  var y0=H-STRIP_H;
+  // background
+  ctx.save();
+  ctx.fillStyle='rgba(0,0,0,0.72)';
+  ctx.fillRect(0,y0,W,STRIP_H);
+  // center marker
+  ctx.strokeStyle='rgba(255,215,0,0.8)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(W/2,y0);ctx.lineTo(W/2,y0+10);ctx.stroke();
+  // current heading readout at center top
+  if(deviceHeading!==null){
+    drawShadowText(ctx,Math.round(deviceHeading)+'\u00b0',W/2,y0+STRIP_H-10,'bold 13px Courier Prime, monospace','#FFD700');
+  }
+
+  // tick marks — iterate fine enough to cover full FOV plus edges
+  var CARDINALS={0:'N',45:'NE',90:'E',135:'SE',180:'S',225:'SW',270:'W',315:'NW'};
+  var startRel=Math.ceil((-AR_FOV/2-16)/15)*15;
+  var endRel=Math.floor((AR_FOV/2+16)/15)*15;
+
+  for(var rel=startRel;rel<=endRel;rel+=15){
+    var absHdg=((deviceHeading+rel)%360+360)%360;
+    var x=((rel+AR_FOV/2)/AR_FOV)*W;
+    if(x<0||x>W)continue;
+    var card=CARDINALS[Math.round(absHdg)];
+    var isCard=!!card;
+    var tickH=isCard?(STRIP_H*0.55):(STRIP_H*0.32);
+
+    ctx.strokeStyle=isCard?'#FFD700':'rgba(255,255,255,0.5)';
+    ctx.lineWidth=isCard?2:1;
+    ctx.beginPath();ctx.moveTo(x,y0+2);ctx.lineTo(x,y0+tickH);ctx.stroke();
+
+    if(isCard){
+      drawShadowText(ctx,card,x,y0+STRIP_H-10,'bold 13px Courier Prime, monospace','#FFD700');
+    } else {
+      drawShadowText(ctx,Math.round(absHdg)+'\u00b0',x,y0+STRIP_H-10,'10px Courier Prime, monospace','rgba(255,255,255,0.65)');
+    }
+  }
+  ctx.restore();
+}
+
+// ── HELPERS ──────────────────────────────────────────────
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function setStat(id,ok,txt){var el=document.getElementById(id);el.innerHTML=txt;el.className='stat '+(ok?'ok':'warn');}
+function showCalHelp(){document.getElementById('cal-toast').style.display='block';}
+
+// ── GPS ──────────────────────────────────────────────────
 function initGPS(){
   if(!navigator.geolocation){setStat('s-gps',false,'&#8857; GPS: N/A');return;}
   navigator.geolocation.watchPosition(function(pos){
@@ -329,20 +566,26 @@ function initGPS(){
   },function(){setStat('s-gps',false,'&#8857; GPS: denied');},{enableHighAccuracy:true,maximumAge:5000});
 }
 
-// ── COMPASS — adaptive LPF ───────────────────────────────
+// ── COMPASS — median + adaptive LPF ──────────────────────
+function angularMedian(buf){
+  if(buf.length===1)return buf[0];
+  var ref=buf[buf.length-1];
+  var shifted=buf.map(function(h){var d=h-ref;if(d>180)d-=360;if(d<-180)d+=360;return d;});
+  shifted.sort(function(a,b){return a-b;});
+  return(ref+shifted[Math.floor(shifted.length/2)]+360)%360;
+}
+
 function initCompass(){
   if(typeof DeviceOrientationEvent==='undefined'){setStat('s-heading',false,'&#8982; HDG: N/A');return;}
   if(typeof DeviceOrientationEvent.requestPermission==='function'){
-    const btn=document.createElement('button');
-    btn.className='hdr-btn';
-    btn.textContent='&#8982; Enable compass';
+    var btn=document.createElement('button');
+    btn.className='hdr-btn';btn.textContent='&#8982; Enable compass';
     btn.onclick=async function(){
       try{if(await DeviceOrientationEvent.requestPermission()==='granted'){listenOri();btn.remove();}}catch(e){}
     };
     document.getElementById('status-bar').appendChild(btn);
   } else listenOri();
-  // listen for calibration request
-  window.addEventListener('compassneedscalibration',function(){showCalHelp();});
+  window.addEventListener('compassneedscalibration',showCalHelp);
 }
 
 function listenOri(){
@@ -350,63 +593,67 @@ function listenOri(){
   window.addEventListener('deviceorientation',onOri,true);
 }
 
-// Angular median — handles 0/360 wraparound by shifting relative to last sample
-function angularMedian(buf){
-  if(buf.length===1)return buf[0];
-  const ref=buf[buf.length-1];
-  const shifted=buf.map(function(h){
-    let d=h-ref; if(d>180)d-=360; if(d<-180)d+=360; return d;
-  });
-  shifted.sort(function(a,b){return a-b;});
-  return(ref+shifted[Math.floor(shifted.length/2)]+360)%360;
-}
-
 function onOri(e){
-  let h=null;
+  var h=null;
   if(e.absolute&&e.alpha!==null)h=(360-e.alpha)%360;
   else if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;
   else if(e.alpha!==null)h=(360-e.alpha)%360;
   if(h===null)return;
 
-  // Stage 1 — median filter over last 7 raw samples (kills spikes)
-  hdgBuf.push(h);
-  if(hdgBuf.length>HDG_BUF_SIZE)hdgBuf.shift();
-  const med=angularMedian(hdgBuf);
+  hdgBuf.push(h);if(hdgBuf.length>HDG_BUF_SIZE)hdgBuf.shift();
+  var med=angularMedian(hdgBuf);
 
-  // Stage 2 — time-based LPF on the median output
-  const now=Date.now();
-  const dt=lastOriTime?(Math.min(now-lastOriTime,200)/1000):0.05;
+  var now=Date.now();
+  var dt=lastOriTime?(Math.min(now-lastOriTime,200)/1000):0.05;
   lastOriTime=now;
 
   if(smoothedHeading===null){smoothedHeading=med;deviceHeading=med;return;}
-
-  let d=med-smoothedHeading;
-  if(d>180)d-=360; if(d<-180)d+=360;
-  const absd=Math.abs(d);
-
-  // deadband on the already-median-filtered signal
+  var d=med-smoothedHeading;
+  if(d>180)d-=360;if(d<-180)d+=360;
+  var absd=Math.abs(d);
   if(absd<1.5)return;
-
-  // two-stage adaptive on the clean median — spike problem already solved above
-  // slow (0.4 Hz) for normal drift, faster (1.2 Hz) only for real large turns
-  const fc=absd>20?1.2:0.4;
-  const RC=1.0/(2*Math.PI*fc);
-  const alpha=dt/(RC+dt);
-
+  var fc=absd>20?1.2:0.4;
+  var RC=1.0/(2*Math.PI*fc);
+  var alpha=dt/(RC+dt);
   smoothedHeading=(smoothedHeading+alpha*d+360)%360;
   deviceHeading=smoothedHeading;
   setStat('s-heading',true,'&#8982; '+Math.round(deviceHeading)+'&deg;');
 }
 
-function showCalHelp(){
-  document.getElementById('cal-toast').style.display='block';
+// ── NORTH REF SVG (floating compass) ─────────────────────
+function buildNorthRef(){
+  var div=document.createElement('div');
+  div.id='north-ref';
+  div.style.cssText='position:fixed;bottom:1.2rem;right:1.2rem;z-index:50;background:rgba(15,15,15,0.88);border:1px solid #333;border-radius:50%;box-shadow:0 2px 12px rgba(0,0,0,0.7);width:76px;height:76px;display:flex;align-items:center;justify-content:center;';
+  div.innerHTML='<svg id="north-svg" viewBox="0 0 68 68" width="68" height="68" xmlns="http://www.w3.org/2000/svg">'
+    +'<circle cx="34" cy="34" r="32" fill="none" stroke="#2a2a2a" stroke-width="1"/>'
+    +'<circle cx="34" cy="34" r="30" fill="#111"/>'
+    +'<line x1="34" y1="4"  x2="34" y2="10" stroke="#444" stroke-width="1.2"/>'
+    +'<line x1="34" y1="58" x2="34" y2="64" stroke="#444" stroke-width="1.2"/>'
+    +'<line x1="4"  y1="34" x2="10" y2="34" stroke="#444" stroke-width="1.2"/>'
+    +'<line x1="58" y1="34" x2="64" y2="34" stroke="#444" stroke-width="1.2"/>'
+    +'<text x="34" y="17" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="9" fill="#FFD700">N</text>'
+    +'<text x="34" y="53" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="6" fill="#444">S</text>'
+    +'<text x="53" y="34" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="6" fill="#444">E</text>'
+    +'<text x="15" y="34" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="6" fill="#444">W</text>'
+    +'<g id="north-needle">'
+    +'<polygon points="34,8 31,34 34,36 37,34" fill="#ffffff" opacity="0.95"/>'
+    +'<polygon points="34,60 31,34 34,36 37,34" fill="#FF3B30" opacity="0.9"/>'
+    +'<circle cx="34" cy="34" r="3" fill="#1e1e1e" stroke="#444" stroke-width="0.8"/>'
+    +'<circle cx="34" cy="34" r="1.2" fill="#FFD700"/>'
+    +'</g></svg>';
+  document.body.appendChild(div);
 }
 
-// ── INIT ──────────────────────────────────────────────────
+// ── INIT ─────────────────────────────────────────────────
+buildNorthRef();
 fetchSheet();
 initGPS();
 initCompass();
-setInterval(renderGrid,200);
+setInterval(function(){
+  if(!arMode){renderGrid();}
+  updateNorthRef();
+},200);
 </script>
 </body>
 </html>
