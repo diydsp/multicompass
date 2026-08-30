@@ -116,6 +116,39 @@ h1{font-family:'IM Fell English SC',serif;font-size:clamp(1.2rem,3.5vw,2rem);col
   <span id="s-sheet"   class="stat warn">&#9636; Sheet: not loaded</span>
   <button class="hdr-btn" id="refresh-btn" onclick="fetchSheet()">&#8635; Refresh</button>
   <button class="hdr-btn" onclick="showCalHelp()">&#9906; Cal</button>
+  <button class="hdr-btn" onclick="toggleDebug()">&#9881; Tune</button>
+</div>
+
+<!-- DEBUG / TUNING PANEL -->
+<div id="debug-panel" style="display:none;background:#12100a;border-bottom:1px solid #3a3a2a;padding:0.7rem 1.2rem;font-size:0.62rem;letter-spacing:0.05em;color:#bbb;">
+  <div style="display:flex;flex-wrap:wrap;gap:0.9rem 1.6rem;align-items:center;">
+    <label style="display:flex;align-items:center;gap:0.4rem;">
+      <span style="color:#888;text-transform:uppercase;letter-spacing:0.12em;">Mode</span>
+      <select id="dbg-mode" onchange="applyDebug()" style="background:#1e1a10;color:#d4a017;border:1px solid #4a3e18;font-family:inherit;font-size:0.62rem;padding:0.15rem 0.3rem;">
+        <option value="ease">ease (rAF)</option>
+        <option value="raw">raw (wutools)</option>
+      </select>
+    </label>
+    <label style="display:flex;align-items:center;gap:0.4rem;">
+      <span style="color:#888;text-transform:uppercase;letter-spacing:0.12em;">Snap</span>
+      <input id="dbg-snap" type="range" min="0" max="1" step="0.01" value="0.05" oninput="applyDebug()" style="width:80px;">
+      <span id="dbg-snap-val" style="color:#5AC8FA;min-width:2.5em;">0.05</span>
+    </label>
+    <label style="display:flex;align-items:center;gap:0.4rem;">
+      <span style="color:#888;text-transform:uppercase;letter-spacing:0.12em;">Gate</span>
+      <input id="dbg-gate" type="range" min="0" max="1" step="0.01" value="0.02" oninput="applyDebug()" style="width:80px;">
+      <span id="dbg-gate-val" style="color:#5AC8FA;min-width:2.5em;">0.02</span>
+    </label>
+    <label style="display:flex;align-items:center;gap:0.4rem;">
+      <span style="color:#888;text-transform:uppercase;letter-spacing:0.12em;">Ease</span>
+      <input id="dbg-ease" type="range" min="0.02" max="1" step="0.01" value="0.15" oninput="applyDebug()" style="width:80px;">
+      <span id="dbg-ease-val" style="color:#5AC8FA;min-width:2.5em;">0.15</span>
+    </label>
+    <span id="dbg-raw" style="color:#666;margin-left:auto;">raw: -- &nbsp; disp: --</span>
+  </div>
+  <div style="color:#555;margin-top:0.4rem;font-size:0.56rem;line-height:1.5;">
+    Snap: in ease mode, jumps displayHeading to target when within N&deg; (lets it rest). Gate: skips redraw if heading moved &lt;N&deg; since last draw. Both 0 = off.
+  </div>
 </div>
 
 <div id="layer-bar">
@@ -167,8 +200,16 @@ var userLat=null, userLon=null;
 // Heading pipeline: raw sensor writes targetHeading; a rAF loop eases
 // displayHeading toward it; everything downstream reads deviceHeading.
 var deviceHeading=null, targetHeading=null, displayHeading=null;
-var EASE=0.15;  // per-frame follow fraction — higher=snappier, lower=floatier
 var arMode=false, arStream=null, arAnimFrame=null, headingRAF=null;
+
+// ── DEBUG / TUNING (live-adjustable via the ⚙ panel) ──────
+var DBG={
+  mode:'ease',      // 'ease' = rAF exponential ease | 'raw' = wutools-style, set directly on sensor event
+  snap:0.05,        // snap-to-rest threshold in deg (ease mode); 0 disables
+  gate:0.02,        // skip DOM redraw if heading moved less than this since last draw; 0 disables
+  ease:0.15         // mirror of EASE, adjustable live
+};
+var lastDrawnHeading=null;  // for the redraw gate
 
 // ── CSV ──────────────────────────────────────────────────
 function parseCSVRow(line){
@@ -624,7 +665,8 @@ function listenOri(){
   window.addEventListener('deviceorientation',onOri,true);
 }
 
-// Raw sensor read — no filtering, exactly like wutools. Just set the target.
+// Raw sensor read. In 'raw' mode we set displayHeading directly here
+// (wutools-style: no rAF ease, DOM updated on sensor event only).
 function onOri(e){
   var h=null;
   if(e.absolute&&e.alpha!==null)h=(360-e.alpha)%360;
@@ -632,24 +674,65 @@ function onOri(e){
   else if(e.alpha!==null)h=(360-e.alpha)%360;
   if(h===null||!isFinite(h))return;
   targetHeading=h;
+  if(DBG.mode==='raw'){
+    displayHeading=h;
+    deviceHeading=h;
+    setStat('s-heading',true,'&#8982; '+Math.round(deviceHeading)+'&deg;');
+    drawIfChanged();   // update on event only, like wutools
+  }
 }
 
-// Single-scalar easing loop — eases displayHeading toward targetHeading
-// once per animation frame (display refresh rate). Everything downstream
-// reads deviceHeading, so all needles/dots inherit this one smooth value.
+// Eases displayHeading toward targetHeading each frame (ease mode only).
 function headingLoop(){
   headingRAF=requestAnimationFrame(headingLoop);
+  if(DBG.mode==='raw')return;        // raw mode drives everything from onOri
   if(targetHeading===null)return;
   if(displayHeading===null){displayHeading=targetHeading;}
   else{
     var d=targetHeading-displayHeading;
     if(d>180)d-=360;if(d<-180)d+=360;
-    displayHeading=(displayHeading+d*EASE+360)%360;
+    // snap-to-rest: let the asymptotic chase actually terminate
+    if(DBG.snap>0 && Math.abs(d)<DBG.snap){ displayHeading=targetHeading; }
+    else { displayHeading=(displayHeading+d*DBG.ease+360)%360; }
   }
   deviceHeading=displayHeading;
   setStat('s-heading',true,'&#8982; '+Math.round(deviceHeading)+'&deg;');
-  // In AR mode the AR loop draws; in grid mode do the cheap per-frame update
-  if(!arMode)updateGrid();
+  drawIfChanged();
+}
+
+// Redraw gate: skip DOM writes if the heading barely moved since last draw.
+function drawIfChanged(){
+  if(arMode)return;
+  if(DBG.gate>0 && lastDrawnHeading!==null){
+    var d=displayHeading-lastDrawnHeading;
+    if(d>180)d-=360;if(d<-180)d+=360;
+    if(Math.abs(d)<DBG.gate)return;  // nothing meaningful changed — skip
+  }
+  lastDrawnHeading=displayHeading;
+  updateGrid();
+  updateDbgReadout();
+}
+
+// ── DEBUG PANEL ──────────────────────────────────────────
+function toggleDebug(){
+  var p=document.getElementById('debug-panel');
+  p.style.display = p.style.display==='none' ? 'block' : 'none';
+}
+function applyDebug(){
+  DBG.mode=document.getElementById('dbg-mode').value;
+  DBG.snap=parseFloat(document.getElementById('dbg-snap').value);
+  DBG.gate=parseFloat(document.getElementById('dbg-gate').value);
+  DBG.ease=parseFloat(document.getElementById('dbg-ease').value);
+  document.getElementById('dbg-snap-val').textContent=DBG.snap.toFixed(2);
+  document.getElementById('dbg-gate-val').textContent=DBG.gate.toFixed(2);
+  document.getElementById('dbg-ease-val').textContent=DBG.ease.toFixed(2);
+  lastDrawnHeading=null;  // force a redraw next tick
+}
+function updateDbgReadout(){
+  var el=document.getElementById('dbg-raw');
+  if(!el||document.getElementById('debug-panel').style.display==='none')return;
+  el.innerHTML='raw: '+(targetHeading==null?'--':targetHeading.toFixed(1))
+    +' &nbsp; disp: '+(displayHeading==null?'--':displayHeading.toFixed(1));
 }
 
 // ── NORTH REF SVG (floating compass) ─────────────────────
