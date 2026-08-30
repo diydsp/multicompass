@@ -144,7 +144,8 @@ h1{font-family:'IM Fell English SC',serif;font-size:clamp(1.2rem,3.5vw,2rem);col
       <input id="dbg-ease" type="range" min="0.02" max="1" step="0.01" value="0.15" oninput="applyDebug()" style="width:80px;">
       <span id="dbg-ease-val" style="color:#5AC8FA;min-width:2.5em;">0.15</span>
     </label>
-    <span id="dbg-raw" style="color:#666;margin-left:auto;">raw: -- &nbsp; disp: --</span>
+    <button class="hdr-btn" id="dbg-rec" onclick="toggleRecord()" style="margin-left:auto;">&#9679; Record</button>
+    <span id="dbg-raw" style="color:#666;">raw: -- &nbsp; disp: --</span>
   </div>
   <div style="color:#555;margin-top:0.4rem;font-size:0.56rem;line-height:1.5;">
     Snap: in ease mode, jumps displayHeading to target when within N&deg; (lets it rest). Gate: skips redraw if heading moved &lt;N&deg; since last draw. Both 0 = off.
@@ -210,6 +211,9 @@ var DBG={
   ease:0.15         // mirror of EASE, adjustable live
 };
 var lastDrawnHeading=null;  // for the redraw gate
+
+// ── RECORDER (raw sensor logging for offline analysis) ────
+var REC={on:false, rows:[], start:0, cap:null};
 
 // ── CSV ──────────────────────────────────────────────────
 function parseCSVRow(line){
@@ -674,6 +678,21 @@ function onOri(e){
   else if(e.alpha!==null)h=(360-e.alpha)%360;
   if(h===null||!isFinite(h))return;
   targetHeading=h;
+
+  // Capture every raw sensor event (at true sensor rate, not display rate)
+  if(REC.on){
+    REC.rows.push({
+      t:(performance.now()-REC.start).toFixed(1),
+      raw:h.toFixed(3),
+      disp:(displayHeading==null?'':displayHeading.toFixed(3)),
+      alpha:(e.alpha==null?'':e.alpha.toFixed(3)),
+      webkit:(e.webkitCompassHeading==null?'':e.webkitCompassHeading.toFixed(3)),
+      acc:(e.webkitCompassAccuracy==null?'':e.webkitCompassAccuracy),
+      abs:(e.absolute===true?1:(e.absolute===false?0:''))
+    });
+    updateDbgReadout();
+  }
+
   if(DBG.mode==='raw'){
     displayHeading=h;
     deviceHeading=h;
@@ -732,7 +751,42 @@ function updateDbgReadout(){
   var el=document.getElementById('dbg-raw');
   if(!el||document.getElementById('debug-panel').style.display==='none')return;
   el.innerHTML='raw: '+(targetHeading==null?'--':targetHeading.toFixed(1))
-    +' &nbsp; disp: '+(displayHeading==null?'--':displayHeading.toFixed(1));
+    +' &nbsp; disp: '+(displayHeading==null?'--':displayHeading.toFixed(1))
+    +(REC.on?' &nbsp; <span style="color:#FF3B30;">&#9679; REC '+REC.rows.length+'</span>':'');
+}
+
+// ── RECORDER ─────────────────────────────────────────────
+function toggleRecord(){
+  if(REC.on){ stopRecord(); return; }
+  REC.on=true; REC.rows=[]; REC.start=performance.now();
+  var btn=document.getElementById('dbg-rec');
+  btn.textContent='\u25A0 Stop & Save'; btn.style.borderColor='#FF3B30'; btn.style.color='#FF3B30';
+  // auto-stop after 90s so it can't run forever
+  REC.cap=setTimeout(function(){ if(REC.on) stopRecord(); }, 90000);
+}
+function stopRecord(){
+  REC.on=false;
+  if(REC.cap){clearTimeout(REC.cap);REC.cap=null;}
+  var btn=document.getElementById('dbg-rec');
+  btn.textContent='\u25CF Record'; btn.style.borderColor=''; btn.style.color='';
+  saveRecordCSV();
+}
+function saveRecordCSV(){
+  if(!REC.rows.length){ showToast&&showToast('No samples recorded','warning'); return; }
+  var hdr='t_ms,raw_deg,disp_deg,alpha,webkitCompassHeading,webkitCompassAccuracy,absolute\n';
+  var body=REC.rows.map(function(r){
+    return [r.t,r.raw,r.disp,r.alpha,r.webkit,r.acc,r.abs].join(',');
+  }).join('\n');
+  var meta='# mode='+DBG.mode+' ease='+DBG.ease+' snap='+DBG.snap+' gate='+DBG.gate
+          +' samples='+REC.rows.length
+          +' dur_s='+((REC.rows.length?parseFloat(REC.rows[REC.rows.length-1].t):0)/1000).toFixed(1)+'\n';
+  var blob=new Blob([meta+hdr+body],{type:'text/csv'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  var ts=new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+  a.href=url; a.download='compass-log-'+ts+'.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 // ── NORTH REF SVG (floating compass) ─────────────────────
