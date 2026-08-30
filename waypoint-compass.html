@@ -60,10 +60,13 @@ h1{font-family:'IM Fell English SC',serif;font-size:clamp(1.2rem,3.5vw,2rem);col
 
 /* needle animations */
 @keyframes needlePulse{0%,100%{opacity:1}50%{opacity:0.7}}
-@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes searchPulse{0%,100%{opacity:0.9}50%{opacity:0.4}}
+/* CSS transition on the attribute-driven rotate: second smoothing layer.
+   ~90ms easing between the rAF-eased samples, hardware-composited. */
+.needle-rot{transition:transform 90ms linear;}
 .needle-live{animation:needlePulse 2.5s ease-in-out infinite;}
 .needle-nosig{opacity:0.15;}
-.needle-search{transform-origin:80px 80px;animation:spin 2s linear infinite;}
+.needle-search{animation:searchPulse 1.4s ease-in-out infinite;}
 
 /* ── AR VIEW ── */
 #ar-view{display:none;flex-direction:row;height:calc(100vh - 88px);overflow:hidden;}
@@ -161,9 +164,11 @@ var AR_FOV    = 60; // horizontal field of view in degrees
 // ── STATE ────────────────────────────────────────────────
 var waypoints=[], allLayers=[], activeLayers=new Set();
 var userLat=null, userLon=null;
-var deviceHeading=null, smoothedHeading=null, lastOriTime=null;
-var HDG_BUF_SIZE=7; var hdgBuf=[];
-var arMode=false, arStream=null, arAnimFrame=null;
+// Heading pipeline: raw sensor writes targetHeading; a rAF loop eases
+// displayHeading toward it; everything downstream reads deviceHeading.
+var deviceHeading=null, targetHeading=null, displayHeading=null;
+var EASE=0.15;  // per-frame follow fraction — higher=snappier, lower=floatier
+var arMode=false, arStream=null, arAnimFrame=null, headingRAF=null;
 
 // ── CSV ──────────────────────────────────────────────────
 function parseCSVRow(line){
@@ -271,7 +276,10 @@ function fmtDist(mi){
 }
 
 // ── COMPASS DIAL SVG ─────────────────────────────────────
-function makeDial(deg,hasGps,hasHdg){
+// Needle is drawn pointing straight UP (0deg) inside <g class="needle-rot">.
+// Per frame we only set that group's transform=rotate(deg) — cheap, and a CSS
+// transition on it adds a second layer of smoothing between eased samples.
+function makeDial(stateClass){
   var cx=80,cy=80,r=74;
   var ticks='';
   for(var i=0;i<72;i++){
@@ -290,67 +298,97 @@ function makeDial(deg,hasGps,hasHdg){
     var isN=c==='N';
     labs+='<text x="'+x.toFixed(2)+'" y="'+y.toFixed(2)+'" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="'+(isN?12:8)+'" fill="'+(isN?'#FFD700':'#888')+'">'+c+'</text>';
   });
-  var na=deg*Math.PI/180,tip=52,tail=18,hw=8;
-  var tx=cx+tip*Math.sin(na),ty=cy-tip*Math.cos(na);
-  var bx=cx-tail*Math.sin(na),by=cy+tail*Math.cos(na);
-  var px=Math.cos(na),py=Math.sin(na);
-  var w1x=cx+hw*px,w1y=cy+hw*py,w2x=cx-hw*px,w2y=cy-hw*py;
-  var nc=!hasGps?'needle-nosig':(!hasHdg?'needle-search':'needle-live');
+  // needle nose-up: tip above center, tail below
+  var tip=52,tail=18,hw=8;
+  var tx=cx, ty=cy-tip, bx=cx, by=cy+tail;
+  var w1x=cx+hw, w1y=cy, w2x=cx-hw, w2y=cy;
   return '<svg class="compass-svg" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">'
     +'<defs><radialGradient id="dg" cx="40%" cy="35%"><stop offset="0%" stop-color="#2a2a2a"/><stop offset="100%" stop-color="#0a0a0a"/></radialGradient></defs>'
     +'<circle cx="80" cy="80" r="78" fill="none" stroke="#2a2a2a" stroke-width="1.5"/>'
     +'<circle cx="80" cy="80" r="75" fill="url(#dg)"/>'
     +ticks+labs
-    +'<g class="'+nc+'">'
-    +'<path d="M '+tx.toFixed(2)+' '+ty.toFixed(2)+' L '+w1x.toFixed(2)+' '+w1y.toFixed(2)+' L '+cx+' '+cy+' L '+w2x.toFixed(2)+' '+w2y.toFixed(2)+' Z" fill="#ffffff" opacity="0.97"/>'
-    +'<path d="M '+bx.toFixed(2)+' '+by.toFixed(2)+' L '+w1x.toFixed(2)+' '+w1y.toFixed(2)+' L '+cx+' '+cy+' L '+w2x.toFixed(2)+' '+w2y.toFixed(2)+' Z" fill="#FF3B30" opacity="0.97"/>'
+    +'<g class="needle-rot '+stateClass+'" transform="rotate(0,80,80)">'
+    +'<path d="M '+tx+' '+ty+' L '+w1x+' '+w1y+' L '+cx+' '+cy+' L '+w2x+' '+w2y+' Z" fill="#ffffff" opacity="0.97"/>'
+    +'<path d="M '+bx+' '+by+' L '+w1x+' '+w1y+' L '+cx+' '+cy+' L '+w2x+' '+w2y+' Z" fill="#FF3B30" opacity="0.97"/>'
     +'<circle cx="80" cy="80" r="5" fill="#1e1e1e" stroke="#555" stroke-width="1"/>'
     +'<circle cx="80" cy="80" r="2" fill="#FFD700"/>'
     +'</g></svg>';
 }
 
-// ── COMPASS GRID RENDER ──────────────────────────────────
-function renderGrid(){
+// ── COMPASS GRID: build once, then cheap per-frame updates ──
+var gridBuilt=false, gridCards=[];  // gridCards[i] = {wp, needle, distEl, brgEl}
+
+function renderGrid(){   // full rebuild — called on data/layer/mode change
   if(arMode)return;
+  gridBuilt=false;
   var grid=document.getElementById('compass-grid');
   grid.innerHTML='';
+  gridCards=[];
   var visible=waypoints.filter(function(wp){return wp.layers.some(function(l){return activeLayers.has(l);});});
   if(!visible.length){
     grid.innerHTML='<div id="empty-msg">'+(waypoints.length?'NO LAYERS SELECTED':'NO WAYPOINTS LOADED')+'</div>';
     return;
   }
   var hasGps=userLat!==null,hasHdg=deviceHeading!==null;
+  var stateClass=!hasGps?'needle-nosig':(!hasHdg?'needle-search':'needle-live');
   visible.forEach(function(wp){
-    var deg=0,distStr='--',brgStr='--';
-    if(hasGps){
-      var b=bearing(userLat,userLon,wp.lat,wp.lon);
-      distStr=fmtDist(distance(userLat,userLon,wp.lat,wp.lon));
-      brgStr=Math.round(b)+'&deg;';
-      deg=(b-(hasHdg?deviceHeading:0)+360)%360;
-    }
     var card=document.createElement('div');
     card.className='compass-card';
     card.innerHTML=
-      '<div class="dial-wrap">'+makeDial(deg,hasGps,hasHdg)+'</div>'
+      '<div class="dial-wrap">'+makeDial(stateClass)+'</div>'
       +'<div class="card-text">'
         +'<div class="card-name">'+esc(wp.name)+'</div>'
         +'<div class="card-layers">'+wp.layers.join(' \u00b7 ')+'</div>'
-        +'<div class="card-dist">'+distStr+'</div>'
-        +'<div class="card-brg">bearing '+brgStr+'</div>'
+        +'<div class="card-dist">--</div>'
+        +'<div class="card-brg">bearing --</div>'
         +'<div class="card-coords">'+wp.lat.toFixed(4)+', '+wp.lon.toFixed(4)+'</div>'
       +'</div>';
     grid.appendChild(card);
+    gridCards.push({
+      wp:wp,
+      needle:card.querySelector('.needle-rot'),
+      distEl:card.querySelector('.card-dist'),
+      brgEl:card.querySelector('.card-brg'),
+      accum:0, last:0   // accumulated rotation + last raw deg, for shortest-path CSS
+    });
+  });
+  gridBuilt=true;
+  updateGrid();
+}
+
+function updateGrid(){   // per-frame — only touch needle transform + text
+  if(arMode||!gridBuilt)return;
+  var hasGps=userLat!==null,hasHdg=deviceHeading!==null;
+  gridCards.forEach(function(c){
+    var deg=0;
+    if(hasGps){
+      var b=bearing(userLat,userLon,c.wp.lat,c.wp.lon);
+      deg=(b-(hasHdg?deviceHeading:0)+360)%360;
+      c.distEl.textContent=fmtDist(distance(userLat,userLon,c.wp.lat,c.wp.lon));
+      c.brgEl.innerHTML='bearing '+Math.round(b)+'&deg;';
+    }
+    // accumulate shortest-path delta so the CSS transition never winds backward
+    var delta=deg-c.last;
+    if(delta>180)delta-=360;if(delta<-180)delta+=360;
+    c.accum+=delta;
+    c.last=deg;
+    if(c.needle)c.needle.setAttribute('transform','rotate('+c.accum.toFixed(1)+',80,80)');
   });
   updateNorthRef();
 }
 
 // ── NORTH REFERENCE ──────────────────────────────────────
+var northAccum=0, northLast=0;
 function updateNorthRef(){
   var g=document.getElementById('north-needle');
   if(!g)return;
   if(deviceHeading===null){g.style.opacity='0.2';return;}
   g.style.opacity='1';
-  g.setAttribute('transform','rotate('+(((360-deviceHeading)%360).toFixed(1))+',34,34)');
+  var deg=(360-deviceHeading)%360;
+  var delta=deg-northLast;
+  if(delta>180)delta-=360;if(delta<-180)delta+=360;
+  northAccum+=delta;northLast=deg;
+  g.setAttribute('transform','rotate('+northAccum.toFixed(1)+',34,34)');
 }
 
 // ── AR MODE ──────────────────────────────────────────────
@@ -566,14 +604,7 @@ function initGPS(){
   },function(){setStat('s-gps',false,'&#8857; GPS: denied');},{enableHighAccuracy:true,maximumAge:5000});
 }
 
-// ── COMPASS — median + adaptive LPF ──────────────────────
-function angularMedian(buf){
-  if(buf.length===1)return buf[0];
-  var ref=buf[buf.length-1];
-  var shifted=buf.map(function(h){var d=h-ref;if(d>180)d-=360;if(d<-180)d+=360;return d;});
-  shifted.sort(function(a,b){return a-b;});
-  return(ref+shifted[Math.floor(shifted.length/2)]+360)%360;
-}
+// ── COMPASS — raw read + single-scalar rAF ease ──────────
 
 function initCompass(){
   if(typeof DeviceOrientationEvent==='undefined'){setStat('s-heading',false,'&#8982; HDG: N/A');return;}
@@ -593,31 +624,32 @@ function listenOri(){
   window.addEventListener('deviceorientation',onOri,true);
 }
 
+// Raw sensor read — no filtering, exactly like wutools. Just set the target.
 function onOri(e){
   var h=null;
   if(e.absolute&&e.alpha!==null)h=(360-e.alpha)%360;
   else if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;
   else if(e.alpha!==null)h=(360-e.alpha)%360;
-  if(h===null)return;
+  if(h===null||!isFinite(h))return;
+  targetHeading=h;
+}
 
-  hdgBuf.push(h);if(hdgBuf.length>HDG_BUF_SIZE)hdgBuf.shift();
-  var med=angularMedian(hdgBuf);
-
-  var now=Date.now();
-  var dt=lastOriTime?(Math.min(now-lastOriTime,200)/1000):0.05;
-  lastOriTime=now;
-
-  if(smoothedHeading===null){smoothedHeading=med;deviceHeading=med;return;}
-  var d=med-smoothedHeading;
-  if(d>180)d-=360;if(d<-180)d+=360;
-  var absd=Math.abs(d);
-  if(absd<1.5)return;
-  var fc=absd>20?1.2:0.4;
-  var RC=1.0/(2*Math.PI*fc);
-  var alpha=dt/(RC+dt);
-  smoothedHeading=(smoothedHeading+alpha*d+360)%360;
-  deviceHeading=smoothedHeading;
+// Single-scalar easing loop — eases displayHeading toward targetHeading
+// once per animation frame (display refresh rate). Everything downstream
+// reads deviceHeading, so all needles/dots inherit this one smooth value.
+function headingLoop(){
+  headingRAF=requestAnimationFrame(headingLoop);
+  if(targetHeading===null)return;
+  if(displayHeading===null){displayHeading=targetHeading;}
+  else{
+    var d=targetHeading-displayHeading;
+    if(d>180)d-=360;if(d<-180)d+=360;
+    displayHeading=(displayHeading+d*EASE+360)%360;
+  }
+  deviceHeading=displayHeading;
   setStat('s-heading',true,'&#8982; '+Math.round(deviceHeading)+'&deg;');
+  // In AR mode the AR loop draws; in grid mode do the cheap per-frame update
+  if(!arMode)updateGrid();
 }
 
 // ── NORTH REF SVG (floating compass) ─────────────────────
@@ -636,7 +668,7 @@ function buildNorthRef(){
     +'<text x="34" y="53" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="6" fill="#444">S</text>'
     +'<text x="53" y="34" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="6" fill="#444">E</text>'
     +'<text x="15" y="34" text-anchor="middle" dominant-baseline="central" font-family="IM Fell English SC,serif" font-size="6" fill="#444">W</text>'
-    +'<g id="north-needle">'
+    +'<g id="north-needle" style="transition:transform 90ms linear;">'
     +'<polygon points="34,8 31,34 34,36 37,34" fill="#ffffff" opacity="0.95"/>'
     +'<polygon points="34,60 31,34 34,36 37,34" fill="#FF3B30" opacity="0.9"/>'
     +'<circle cx="34" cy="34" r="3" fill="#1e1e1e" stroke="#444" stroke-width="0.8"/>'
@@ -650,10 +682,9 @@ buildNorthRef();
 fetchSheet();
 initGPS();
 initCompass();
-setInterval(function(){
-  if(!arMode){renderGrid();}
-  updateNorthRef();
-},200);
+headingLoop();  // starts the rAF easing loop (drives needle/dot rendering)
+// Fallback: if no compass events yet, still render grid once GPS/sheet arrive
+setInterval(function(){ if(!arMode && targetHeading===null) renderGrid(); },500);
 </script>
 </body>
 </html>
