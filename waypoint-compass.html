@@ -664,9 +664,32 @@ function initCompass(){
   window.addEventListener('compassneedscalibration',showCalHelp);
 }
 
+// Which source we've committed to: 'absolute' | 'relative' | null (undecided).
+// Once committed we ignore the other stream — the S10+ fires BOTH, offset ~50deg,
+// and consuming both is what caused the two-value bounce.
+var oriSource=null, oriFallbackTimer=null, sawAbsolute=false;
+
 function listenOri(){
-  window.addEventListener('deviceorientationabsolute',onOri,true);
-  window.addEventListener('deviceorientation',onOri,true);
+  // Prefer absolute (true-north referenced — what a compass needs).
+  window.addEventListener('deviceorientationabsolute',onOriAbsolute,true);
+  // Fall back to relative ONLY if absolute never fires within 1.5s.
+  oriFallbackTimer=setTimeout(function(){
+    if(sawAbsolute)return;
+    oriSource='relative';
+    window.addEventListener('deviceorientation',onOriRelative,true);
+  },1500);
+}
+
+function onOriAbsolute(e){
+  sawAbsolute=true;
+  if(oriSource===null)oriSource='absolute';
+  if(oriSource!=='absolute')return;      // committed elsewhere — ignore
+  if(oriFallbackTimer){clearTimeout(oriFallbackTimer);oriFallbackTimer=null;}
+  onOri(e);
+}
+function onOriRelative(e){
+  if(oriSource!=='relative')return;      // absolute won — ignore stray relative
+  onOri(e);
 }
 
 // Raw sensor read. In 'raw' mode we set displayHeading directly here
@@ -688,7 +711,8 @@ function onOri(e){
       alpha:(e.alpha==null?'':e.alpha.toFixed(3)),
       webkit:(e.webkitCompassHeading==null?'':e.webkitCompassHeading.toFixed(3)),
       acc:(e.webkitCompassAccuracy==null?'':e.webkitCompassAccuracy),
-      abs:(e.absolute===true?1:(e.absolute===false?0:''))
+      abs:(e.absolute===true?1:(e.absolute===false?0:'')),
+      src:oriSource||''
     });
     updateDbgReadout();
   }
@@ -752,6 +776,7 @@ function updateDbgReadout(){
   if(!el||document.getElementById('debug-panel').style.display==='none')return;
   el.innerHTML='raw: '+(targetHeading==null?'--':targetHeading.toFixed(1))
     +' &nbsp; disp: '+(displayHeading==null?'--':displayHeading.toFixed(1))
+    +' &nbsp; src: '+(oriSource||'--')
     +(REC.on?' &nbsp; <span style="color:#FF3B30;">&#9679; REC '+REC.rows.length+'</span>':'');
 }
 
@@ -773,9 +798,9 @@ function stopRecord(){
 }
 function saveRecordCSV(){
   if(!REC.rows.length){ showToast&&showToast('No samples recorded','warning'); return; }
-  var hdr='t_ms,raw_deg,disp_deg,alpha,webkitCompassHeading,webkitCompassAccuracy,absolute\n';
+  var hdr='t_ms,raw_deg,disp_deg,alpha,webkitCompassHeading,webkitCompassAccuracy,absolute,source\n';
   var body=REC.rows.map(function(r){
-    return [r.t,r.raw,r.disp,r.alpha,r.webkit,r.acc,r.abs].join(',');
+    return [r.t,r.raw,r.disp,r.alpha,r.webkit,r.acc,r.abs,r.src].join(',');
   }).join('\n');
   var meta='# mode='+DBG.mode+' ease='+DBG.ease+' snap='+DBG.snap+' gate='+DBG.gate
           +' samples='+REC.rows.length
