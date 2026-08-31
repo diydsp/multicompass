@@ -507,7 +507,7 @@ function renderAR(){
   var ctx=canvas.getContext('2d');
   ctx.clearRect(0,0,W,H);
 
-  var STRIP_H=54;
+  var STRIP_H=78;
   var CAM_H=H-STRIP_H;
 
   if(!deviceHeading||!userLat){
@@ -535,21 +535,28 @@ function renderAR(){
     inView.push({name:wp.name,layers:wp.layers,bear:bear,rel:rel,dist:dist});
   });
 
-  // sort by bearing for stagger logic
+  // sort by bearing (left to right) for stacking logic
   inView.sort(function(a,b){return a.rel-b.rel;});
 
-  // vertical stagger: assign rows to avoid overlap
-  // base y at 38% of cam height; alternate up/down for close neighbours
-  var BASE_Y=Math.round(CAM_H*0.38);
-  var ROW_STEP=38;
-  var lastX=-9999, rowDir=1, curRow=0;
+  // Vertical stacking: any pins whose x positions are within X_THRESH get
+  // stacked into a growing column instead of just alternating 2. Each new pin
+  // that collides with the current cluster takes the next row down.
+  var X_THRESH=90;         // px — horizontal closeness that triggers stacking
+  var ROW_STEP=46;         // px between stacked rows (fits 2-line label)
+  var TOP_Y=Math.round(CAM_H*0.22);   // bounding line: highest a pin sits
+  var clusterStartX=-9999, clusterRow=0;
   inView.forEach(function(wp){
     var x=Math.round(((wp.rel+AR_FOV/2)/AR_FOV)*W);
-    if(Math.abs(x-lastX)<72){curRow+=rowDir;rowDir=-rowDir;}
-    else curRow=0;
+    if(x-clusterStartX<X_THRESH){
+      clusterRow++;                    // same cluster — go one row lower
+    } else {
+      clusterRow=0; clusterStartX=x;   // new cluster starts here
+    }
+    // clamp so a tall stack can't run off the bottom into the strip
+    var maxRows=Math.max(0,Math.floor((CAM_H-60-TOP_Y)/ROW_STEP));
+    if(clusterRow>maxRows)clusterRow=maxRows;
     wp._x=x;
-    wp._y=BASE_Y+curRow*ROW_STEP;
-    lastX=x;
+    wp._y=TOP_Y+clusterRow*ROW_STEP;
   });
 
   // draw each target
@@ -559,24 +566,39 @@ function renderAR(){
 
     // vertical leader line down to bearing strip
     ctx.save();
-    ctx.strokeStyle='rgba(255,215,0,0.25)';
+    ctx.strokeStyle='rgba(255,215,0,0.22)';
     ctx.lineWidth=1;
     ctx.setLineDash([3,4]);
-    ctx.beginPath();ctx.moveTo(x,y+12);ctx.lineTo(x,CAM_H-4);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x,y+18);ctx.lineTo(x,CAM_H-4);ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
 
+    // line 1: place name
+    drawShadowText(ctx,wp.name,x,y-8,'bold 15px Courier Prime, monospace','#ffffff');
+
+    // line 2: yellow dot + distance, drawn as one centered unit
+    var distFont='bold 13px Courier Prime, monospace';
+    ctx.save();ctx.font=distFont;
+    var dw=ctx.measureText(distStr).width;
+    ctx.restore();
+    var dotR=6, gap=7;
+    var unitW=dotR*2+gap+dw;
+    var startX=x-unitW/2;
+    var cy2=y+12;
     // dot
     ctx.save();
-    ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);
-    ctx.fillStyle='rgba(255,215,0,0.9)';ctx.fill();
+    ctx.beginPath();ctx.arc(startX+dotR,cy2,dotR,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,215,0,0.95)';ctx.fill();
     ctx.strokeStyle='rgba(0,0,0,0.9)';ctx.lineWidth=2;ctx.stroke();
     ctx.restore();
-
-    // name label above dot
-    drawShadowText(ctx,wp.name,x,y-16,'bold 14px Courier Prime, monospace','#ffffff');
-    // distance below name
-    drawShadowText(ctx,distStr,x,y+24,'12px Courier Prime, monospace','#FFD700');
+    // distance text (left-aligned right after the dot)
+    ctx.save();
+    ctx.font=distFont;ctx.textAlign='left';ctx.textBaseline='middle';
+    ctx.shadowColor='rgba(0,0,0,0.95)';ctx.shadowBlur=6;ctx.shadowOffsetX=1;ctx.shadowOffsetY=1;
+    ctx.fillStyle='#FFD700';
+    ctx.fillText(distStr,startX+dotR*2+gap,cy2);
+    ctx.shadowBlur=9;ctx.fillText(distStr,startX+dotR*2+gap,cy2);
+    ctx.restore();
   });
 
   drawBearingStrip(ctx,W,H,STRIP_H);
@@ -597,40 +619,61 @@ function drawShadowText(ctx,text,x,y,font,color){
 
 function drawBearingStrip(ctx,W,H,STRIP_H){
   var y0=H-STRIP_H;
-  // background
   ctx.save();
+
+  // Shaded band lowered by 50%: only the bottom half of the strip is shaded,
+  // so the tick tops read against live camera and the labels sit on shading.
+  var shadeTop=y0+STRIP_H*0.5;
   ctx.fillStyle='rgba(0,0,0,0.72)';
-  ctx.fillRect(0,y0,W,STRIP_H);
+  ctx.fillRect(0,shadeTop,W,STRIP_H-STRIP_H*0.5);
+
+  // Font sizes: numbers doubled (10->20), ordinals 50% larger than that (30),
+  // heading readout enlarged to 24.
+  var NUM_FONT='20px Courier Prime, monospace';
+  var ORD_FONT='bold 30px Courier Prime, monospace';
+  var HDG_FONT='bold 24px Courier Prime, monospace';
+  var labelY=y0+STRIP_H-16;
+
   // center marker
-  ctx.strokeStyle='rgba(255,215,0,0.8)';ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(W/2,y0);ctx.lineTo(W/2,y0+10);ctx.stroke();
-  // current heading readout at center top
-  if(deviceHeading!==null){
-    drawShadowText(ctx,Math.round(deviceHeading)+'\u00b0',W/2,y0+STRIP_H-10,'bold 13px Courier Prime, monospace','#FFD700');
+  ctx.strokeStyle='rgba(255,215,0,0.85)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(W/2,y0);ctx.lineTo(W/2,y0+12);ctx.stroke();
+
+  // 16-point compass rose labels (every 22.5°), capitalized
+  var POINTS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+
+  // Iterate over ACTUAL bearing marks in absolute space, then project each to
+  // screen-x. This is robust to deviceHeading being an arbitrary float — we
+  // never try to reverse-match a screen position back to a heading.
+  var halfFov=AR_FOV/2;
+  // draw 15° numeric marks
+  for(var d=0; d<360; d+=15){
+    if(d%22.5===0 && d%45!==0)continue; // skip if it coincides w/ 22.5 ordinal handled below (won't, 15 vs 22.5)
+    var rel=d-deviceHeading;
+    if(rel>180)rel-=360;if(rel<-180)rel+=360;
+    if(Math.abs(rel)>halfFov+4)continue;
+    var x=((rel+halfFov)/AR_FOV)*W;
+    var isCardinalDeg=(d%45===0);
+    if(isCardinalDeg)continue; // 45° multiples are ordinals, drawn in the next loop
+    // minor numeric tick + label
+    ctx.strokeStyle='rgba(255,255,255,0.55)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x,y0+2);ctx.lineTo(x,y0+STRIP_H*0.28);ctx.stroke();
+    drawShadowText(ctx,d+'\u00b0',x,labelY,NUM_FONT,'rgba(255,255,255,0.7)');
+  }
+  // draw 22.5° ordinal marks (all 16 points)
+  for(var i=0;i<16;i++){
+    var deg=i*22.5;
+    var rel2=deg-deviceHeading;
+    if(rel2>180)rel2-=360;if(rel2<-180)rel2+=360;
+    if(Math.abs(rel2)>halfFov+6)continue;
+    var x2=((rel2+halfFov)/AR_FOV)*W;
+    ctx.strokeStyle='#FFD700';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(x2,y0+2);ctx.lineTo(x2,y0+STRIP_H*0.5);ctx.stroke();
+    drawShadowText(ctx,POINTS[i],x2,labelY,ORD_FONT,'#FFD700');
   }
 
-  // tick marks — iterate fine enough to cover full FOV plus edges
-  var CARDINALS={0:'N',45:'NE',90:'E',135:'SE',180:'S',225:'SW',270:'W',315:'NW'};
-  var startRel=Math.ceil((-AR_FOV/2-16)/15)*15;
-  var endRel=Math.floor((AR_FOV/2+16)/15)*15;
-
-  for(var rel=startRel;rel<=endRel;rel+=15){
-    var absHdg=((deviceHeading+rel)%360+360)%360;
-    var x=((rel+AR_FOV/2)/AR_FOV)*W;
-    if(x<0||x>W)continue;
-    var card=CARDINALS[Math.round(absHdg)];
-    var isCard=!!card;
-    var tickH=isCard?(STRIP_H*0.55):(STRIP_H*0.32);
-
-    ctx.strokeStyle=isCard?'#FFD700':'rgba(255,255,255,0.5)';
-    ctx.lineWidth=isCard?2:1;
-    ctx.beginPath();ctx.moveTo(x,y0+2);ctx.lineTo(x,y0+tickH);ctx.stroke();
-
-    if(isCard){
-      drawShadowText(ctx,card,x,y0+STRIP_H-10,'bold 13px Courier Prime, monospace','#FFD700');
-    } else {
-      drawShadowText(ctx,Math.round(absHdg)+'\u00b0',x,y0+STRIP_H-10,'10px Courier Prime, monospace','rgba(255,255,255,0.65)');
-    }
+  // current heading readout — centered, on top edge above the shading
+  if(deviceHeading!==null){
+    drawShadowText(ctx,Math.round(deviceHeading)+'\u00b0',W/2,y0+18,HDG_FONT,'#FFD700');
   }
   ctx.restore();
 }
