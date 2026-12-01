@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Tilt Test</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#111; color:#eee; font-family:'Courier New',monospace;
+         min-height:100vh; padding:1rem; font-size:15px; }
+  h1 { font-size:1rem; letter-spacing:0.2em; color:#d4a017; text-align:center;
+       margin-bottom:0.3rem; text-transform:uppercase; }
+  .sub { text-align:center; font-size:0.7rem; color:#888; margin-bottom:1rem; line-height:1.5; }
+
+  .mode { border:1px solid #333; border-radius:6px; margin-bottom:0.8rem; padding:0.8rem 1rem; }
+  .mode-name { font-size:0.68rem; letter-spacing:0.15em; text-transform:uppercase;
+               color:#888; margin-bottom:0.4rem; }
+  .mode-val { font-size:2.6rem; font-weight:bold; line-height:1; }
+  .mode-dir { font-size:0.9rem; color:#5AC8FA; margin-top:0.2rem; }
+
+  .m-raw  .mode-val { color:#FF3B30; }
+  .m-beta .mode-val { color:#34C759; }
+  .m-quat .mode-val { color:#FFD700; }
+  .m-quat.unavail { opacity:0.4; }
+  .m-quat.unavail .mode-val { color:#666; }
+
+  .sensors { border:1px solid #2a2a2a; border-radius:6px; padding:0.7rem 1rem;
+             background:#161616; font-size:0.8rem; line-height:1.9; }
+  .sensors .row { display:flex; justify-content:space-between; }
+  .sensors .k { color:#888; }
+  .sensors .v { color:#eee; font-weight:bold; }
+  .flip-flag { color:#FF9500; }
+
+  .hint { margin-top:1rem; font-size:0.72rem; color:#999; line-height:1.6;
+          border-top:1px solid #2a2a2a; padding-top:0.8rem; }
+  .hint b { color:#d4a017; }
+
+  #perm-btn { display:block; width:100%; background:#1e1a10; border:1px solid #4a3e18;
+              color:#d4a017; font-family:inherit; font-size:0.85rem; letter-spacing:0.1em;
+              padding:0.8rem; margin-bottom:1rem; cursor:pointer; text-transform:uppercase; }
+  #status { text-align:center; font-size:0.7rem; color:#888; margin-bottom:0.8rem; min-height:1em; }
+  .big-delta { color:#FF9500; font-weight:bold; }
+</style>
+</head>
+<body>
+
+<h1>Tilt Flip Test</h1>
+<div class="sub">Point at a fixed landmark, then tilt the phone up/down.<br>
+Watch which readings stay steady and which flip ~180°.</div>
+
+<button id="perm-btn" onclick="init()">Tap to enable compass</button>
+<div id="status"></div>
+
+<div class="mode m-raw">
+  <div class="mode-name">Raw (current app behavior)</div>
+  <div class="mode-val" id="raw-val">--</div>
+  <div class="mode-dir" id="raw-dir"></div>
+</div>
+
+<div class="mode m-beta">
+  <div class="mode-name">Mode 1 — beta-corrected (+180 past vertical)</div>
+  <div class="mode-val" id="beta-val">--</div>
+  <div class="mode-dir" id="beta-dir"></div>
+</div>
+
+<div class="mode m-quat unavail" id="quat-mode">
+  <div class="mode-name">Mode 2 — quaternion-projected</div>
+  <div class="mode-val" id="quat-val">--</div>
+  <div class="mode-dir" id="quat-dir"></div>
+</div>
+
+<div class="sensors">
+  <div class="row"><span class="k">alpha (yaw)</span><span class="v" id="s-alpha">--</span></div>
+  <div class="row"><span class="k">beta (pitch)</span><span class="v" id="s-beta">--</span></div>
+  <div class="row"><span class="k">gamma (roll)</span><span class="v" id="s-gamma">--</span></div>
+  <div class="row"><span class="k">past vertical?</span><span class="v flip-flag" id="s-flip">--</span></div>
+  <div class="row"><span class="k">quaternion source</span><span class="v" id="s-quat">checking…</span></div>
+  <div class="row"><span class="k">event type</span><span class="v" id="s-evt">--</span></div>
+</div>
+
+<div class="hint">
+<b>How to read it:</b> Aim the top edge of the phone at a fixed landmark (say, a distant building). Note each number. Now, keeping it aimed the same way, tilt the top edge up toward the sky past vertical. <b>A mode "works" if its number stays roughly the same through the tilt.</b> The Raw number is expected to jump ~180°. Tell me which of Mode 1 / Mode 2 held steady, and whether either got twitchy right at vertical.
+</div>
+
+<script>
+var quatSensor=null, quatAvailable=false, lastEvt='--';
+
+function dir16(deg){
+  var pts=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  return pts[Math.round(((deg%360)+360)%360/22.5)%16];
+}
+function fmt(v){ return (v==null||isNaN(v))?'--':(Math.round(v)+'\u00b0'); }
+
+function setMode(prefix,deg){
+  document.getElementById(prefix+'-val').textContent=fmt(deg);
+  document.getElementById(prefix+'-dir').textContent=(deg==null||isNaN(deg))?'':dir16(deg);
+}
+
+async function init(){
+  document.getElementById('perm-btn').style.display='none';
+  var st=document.getElementById('status');
+
+  // iOS permission
+  if(typeof DeviceOrientationEvent!=='undefined' &&
+     typeof DeviceOrientationEvent.requestPermission==='function'){
+    try{
+      var p=await DeviceOrientationEvent.requestPermission();
+      if(p!=='granted'){ st.textContent='Permission denied'; return; }
+    }catch(e){ st.textContent='Permission error: '+e.message; }
+  }
+
+  // Prefer absolute event; fall back to relative
+  var sawAbs=false;
+  window.addEventListener('deviceorientationabsolute',function(e){
+    sawAbs=true; lastEvt='absolute'; onOri(e);
+  },true);
+  setTimeout(function(){
+    if(!sawAbs){
+      window.addEventListener('deviceorientation',function(e){ lastEvt='relative'; onOri(e); },true);
+    }
+  },1200);
+
+  // Try the Generic Sensor API quaternion source (Mode 2)
+  tryQuaternionSensor(st);
+  st.textContent='Listening… aim at a landmark and tilt.';
+}
+
+function tryQuaternionSensor(st){
+  if(typeof AbsoluteOrientationSensor==='undefined'){
+    document.getElementById('s-quat').textContent='not supported';
+    return;
+  }
+  try{
+    quatSensor=new AbsoluteOrientationSensor({frequency:30, referenceFrame:'screen'});
+    quatSensor.addEventListener('reading',function(){
+      quatAvailable=true;
+      document.getElementById('s-quat').textContent='active';
+      document.getElementById('quat-mode').classList.remove('unavail');
+      var q=quatSensor.quaternion;
+      if(q) setMode('quat', headingFromQuaternion(q));
+    });
+    quatSensor.addEventListener('error',function(ev){
+      document.getElementById('s-quat').textContent='error: '+(ev.error&&ev.error.name||'?');
+    });
+    // Needs permissions on some browsers
+    if(navigator.permissions){
+      Promise.all([
+        navigator.permissions.query({name:'accelerometer'}),
+        navigator.permissions.query({name:'gyroscope'}),
+        navigator.permissions.query({name:'magnetometer'})
+      ]).then(function(){ quatSensor.start(); })
+        .catch(function(){ quatSensor.start(); });
+    } else {
+      quatSensor.start();
+    }
+  }catch(e){
+    document.getElementById('s-quat').textContent='unavailable: '+e.name;
+  }
+}
+
+// Project the device's -Z axis (out the back camera) onto the horizontal
+// plane and measure its compass heading. Immune to the Euler yaw flip.
+function headingFromQuaternion(q){
+  // q = [x,y,z,w]
+  var x=q[0],y=q[1],z=q[2],w=q[3];
+  // Rotate the device -Z axis (0,0,-1) by q into world frame.
+  // world = q * v * q_conj. For v=(0,0,-1):
+  var vx=-2*(x*z+w*y);
+  var vy=-2*(y*z-w*x);
+  var vz=-(1-2*(x*x+y*y));
+  // World frame here (screen-referenced AbsoluteOrientationSensor): X east, Y north, Z up.
+  // Heading = angle of the horizontal projection, measured clockwise from north.
+  var heading=Math.atan2(vx,vy)*180/Math.PI; // atan2(east,north)
+  return (heading%360+360)%360;
+}
+
+function onOri(e){
+  var alpha=e.alpha, beta=e.beta, gamma=e.gamma;
+  document.getElementById('s-alpha').textContent=fmt(alpha);
+  document.getElementById('s-beta').textContent=fmt(beta);
+  document.getElementById('s-gamma').textContent=fmt(gamma);
+  document.getElementById('s-evt').textContent=lastEvt;
+
+  // Raw heading (same as current app)
+  var raw=null;
+  if(e.webkitCompassHeading!=null) raw=e.webkitCompassHeading;
+  else if(alpha!=null) raw=(360-alpha)%360;
+  setMode('raw',raw);
+
+  // Mode 1 — beta correction.
+  // beta ~ +90 means phone pitched back to vertical (screen facing you, top up).
+  // Past that, the yaw flips, so add 180 and mirror.
+  var pastVert = (beta!=null && (beta>90 || beta<-90));
+  document.getElementById('s-flip').textContent = pastVert ? 'YES (+180 applied)' : 'no';
+  var betaCorr=raw;
+  if(raw!=null && pastVert){
+    betaCorr=(raw+180)%360;
+  }
+  setMode('beta',betaCorr);
+
+  // Mode 2 updates itself from the sensor 'reading' event when available.
+  if(!quatAvailable){
+    // leave as -- ; availability shown in sensors panel
+  }
+}
+</script>
+</body>
+</html>
