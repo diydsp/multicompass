@@ -200,7 +200,7 @@ var waypoints=[], allLayers=[], activeLayers=new Set();
 var userLat=null, userLon=null;
 // Heading pipeline: raw sensor writes targetHeading; a rAF loop eases
 // displayHeading toward it; everything downstream reads deviceHeading.
-var deviceHeading=null, targetHeading=null, displayHeading=null;
+var deviceHeading=null, targetHeading=null, displayHeading=null, deviceBeta=null;
 var arMode=false, arStream=null, arAnimFrame=null, headingRAF=null;
 
 // ── DEBUG / TUNING (live-adjustable via the ⚙ panel) ──────
@@ -743,7 +743,16 @@ function onOri(e){
   else if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;
   else if(e.alpha!==null)h=(360-e.alpha)%360;
   if(h===null||!isFinite(h))return;
-  targetHeading=h;
+
+  // Track pitch (beta). In AR/landscape, tilting the phone back past vertical
+  // flips the reported yaw ~180°; undo it by adding 180. Portrait grid mode
+  // reads correctly WITHOUT this (confirmed on-device), so gate on arMode.
+  // Applied before the easing so raw-flip + correction cancel and the smoothed
+  // heading stays continuous through the tilt instead of sweeping 180°.
+  if(e.beta!=null) deviceBeta=e.beta;
+  var hc=h;
+  if(arMode && deviceBeta!=null && Math.abs(deviceBeta)>90){ hc=(h+180)%360; }
+  targetHeading=hc;
 
   // Capture every raw sensor event (at true sensor rate, not display rate)
   if(REC.on){
@@ -761,8 +770,8 @@ function onOri(e){
   }
 
   if(DBG.mode==='raw'){
-    displayHeading=h;
-    deviceHeading=h;
+    displayHeading=hc;
+    deviceHeading=hc;
     setStat('s-heading',true,'&#8982; '+Math.round(deviceHeading)+'&deg;');
     drawIfChanged();   // update on event only, like wutools
   }
